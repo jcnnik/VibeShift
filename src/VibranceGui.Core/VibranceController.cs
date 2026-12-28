@@ -64,6 +64,10 @@ public sealed class VibranceController
     private int _missingWindow;
     private bool _paused;
 
+    /// <summary>The last look at the displays did not go as it should.</summary>
+    private bool _incomplete;
+    private TimeSpan _enumeratedAt;
+
     // Points in time, all null while nothing is pending.
     private TimeSpan? _evaluateAt;
     private TimeSpan? _enumerateAt;
@@ -159,6 +163,10 @@ public sealed class VibranceController
         if (!Running) return;
         _missingWindow = 0;
         Schedule(ForegroundDelay);
+        // Someone is using the PC, which is a good moment to look for displays that did not answer before. Not more often
+        // than once a minute after giving up, because it may be that there is nothing to find.
+        if (_incomplete && (_enumerateAt is not null || Now - _enumeratedAt >= LongestRetry))
+            _enumerateAt = Earlier(_enumerateAt, Now + ForegroundDelay);
     }
 
     /// <summary>Displays were added, removed or reconfigured, or the PC woke up.</summary>
@@ -273,7 +281,8 @@ public sealed class VibranceController
         {
             if (!info.Range.IsUsable)
             {
-                again |= _displays.ContainsKey(info.Id); // It worked before.
+                // It worked before, or it may turn out to be one that did.
+                again |= info.Id.Length == 0 || _displays.ContainsKey(info.Id);
                 _uncontrolled.Add(info);
                 continue;
             }
@@ -299,6 +308,8 @@ public sealed class VibranceController
         }
 
         // At logon or right after waking up, the driver may not be ready yet, and nothing announces it when it is.
+        _incomplete = again;
+        _enumeratedAt = Now;
         _enumerateAt = again && _enumerateFailures < MostRetries ? Now + Backoff(_enumerateFailures++) : null;
     }
 
@@ -471,7 +482,7 @@ public sealed class VibranceController
 
         static DisplayState Describe(DisplayInfo info) => new()
         {
-            Id = info.Id,
+            Id = info.Id.Length > 0 ? info.Id : info.GdiName,
             DeviceName = info.GdiName,
             FriendlyName = info.Name,
             Primary = info.Primary,

@@ -1,7 +1,10 @@
 namespace VibranceGui.Core;
 
 /// <summary>A connected display.</summary>
-/// <param name="Id">Stays the same across restarts and cable changes where Windows allows it.</param>
+/// <param name="Id">
+/// Belongs to the monitor and stays the same across restarts. Empty if it could not be found out this time, in which case
+/// nothing is known about the display.
+/// </param>
 /// <param name="GdiName">Current Windows name such as \\.\DISPLAY1. Can change with every topology change.</param>
 /// <param name="Range">Unusable if the vibrance of this display cannot be controlled.</param>
 /// <param name="Current">Driver value at the time of the enumeration.</param>

@@ -23,6 +23,23 @@ internal struct DvcInfoEx
     public int Neutral;
 }
 
+/// <summary>What the backend needs from the driver. Exists so that the backend can be tested without one.</summary>
+internal interface INvApi : IDisposable
+{
+    bool HasExtended { get; }
+    bool HasClassic { get; }
+
+    /// <summary>Every active display on an NVIDIA GPU with its Windows name, such as \\.\DISPLAY1.</summary>
+    List<(nint Handle, string GdiName)> ListDisplays();
+
+    bool TryGetHandle(string gdiName, out nint handle);
+    int GetExtended(nint display, out DvcInfoEx info);
+    int SetExtended(nint display, DvcInfoEx info);
+    int GetClassic(nint display, out DvcInfo info);
+    int SetClassic(nint display, int level);
+    string Describe(int status);
+}
+
 /// <summary>
 /// The few NVAPI functions this app needs, called directly in the DLL that comes with the driver.
 /// <para>
@@ -31,7 +48,7 @@ internal struct DvcInfoEx
 /// therefore an expected case with a readable message, not a crash.
 /// </para>
 /// </summary>
-internal sealed unsafe class NvApi : IDisposable
+internal sealed unsafe class NvApi : INvApi
 {
     public const int Ok = 0;
     private const int NvidiaDeviceNotFound = -6;
@@ -95,7 +112,6 @@ internal sealed unsafe class NvApi : IDisposable
     public bool HasExtended => _getDvcEx != null && _setDvcEx != null;
     public bool HasClassic => _getDvc != null && _setDvc != null;
 
-    /// <summary>Every active display on an NVIDIA GPU with its Windows name, such as \\.\DISPLAY1.</summary>
     public List<(nint Handle, string GdiName)> ListDisplays()
     {
         var displays = new List<(nint, string)>();
