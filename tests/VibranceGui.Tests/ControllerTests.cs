@@ -671,6 +671,24 @@ internal static class ControllerTests
     }
 
     [Test]
+    private static void A_display_whose_driver_is_not_ready_after_waking_up_is_looked_at_again()
+    {
+        var rig = new Rig().Start();
+        rig.Focus("game.exe");
+        rig.Oled.Range = default;
+        rig.ChangeDisplays();
+        Check.True(!rig.State.Displays[0].SupportsVibrance);
+        rig.Oled.Range = FakeBackend.Range;
+        rig.Oled.Value = 50; // The driver starts anew.
+        rig.Advance(6000);
+        Check.Equal(80, rig.Oled.Value);
+        rig.Office.Range = default;
+        rig.ChangeDisplays();
+        rig.Advance(24 * 3600 * 1000.0);
+        Check.Equal(null, rig.Controller.NextWake);
+    }
+
+    [Test]
     private static void A_game_on_an_uncontrolled_display_is_reported()
     {
         var rig = new Rig().Start();

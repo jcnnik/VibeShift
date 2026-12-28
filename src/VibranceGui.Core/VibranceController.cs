@@ -266,15 +266,14 @@ public sealed class VibranceController
             _log("Listing the displays failed: " + ex.Message);
         }
 
-        // At logon the driver may not be ready yet, and nothing announces it when it is.
-        _enumerateAt = _backendError is not null && _enumerateFailures < MostRetries ? Now + Backoff(_enumerateFailures++) : null;
-
+        bool again = _backendError is not null;
         _uncontrolled.Clear();
         foreach (var display in _displays.Values) display.Attached = false;
         foreach (var info in found)
         {
             if (!info.Range.IsUsable)
             {
+                again |= _displays.ContainsKey(info.Id); // It worked before.
                 _uncontrolled.Add(info);
                 continue;
             }
@@ -298,6 +297,9 @@ public sealed class VibranceController
             // A mode change can reset the driver, so only what was just read counts.
             display.Settle(info.Current);
         }
+
+        // At logon or right after waking up, the driver may not be ready yet, and nothing announces it when it is.
+        _enumerateAt = again && _enumerateFailures < MostRetries ? Now + Backoff(_enumerateFailures++) : null;
     }
 
     /// <summary>
