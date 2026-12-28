@@ -1,0 +1,307 @@
+using System.Runtime.InteropServices;
+using VibranceGui.Core;
+using VibranceGui.Ipc;
+using VibranceGui.Windows;
+
+namespace VibranceGui.Agent;
+
+/// <summary>
+/// Connects the core with Windows: one thread, one hidden window, one message loop.
+/// <para>
+/// The loop sleeps until there is a message or something in the pipe. There is a timer only while the core has something
+/// planned, so between two events the process does not run at all.
+/// </para>
+/// </summary>
+internal sealed unsafe class AgentHost : IHotkey
+{
+    private const string WindowExe = "vibranceGUI.exe";
+    private const nuint TimerId = 1;
+
+    private static AgentHost? s_current;
+
+    private readonly Options _options;
+    private readonly string _version;
+    private readonly Action<string> _log;
+    private readonly IDisplayBackend _backend;
+    private AgentCore _core = null!;
+    private TrayIcon? _tray;
+    private nint _window;
+    private uint _taskbarCreated;
+    private KeyCombination? _hotkey;
+    private int _hotkeyId;
+    private bool _timerSet;
+    private bool _stopped;
+    private bool _quit;
+
+    public AgentHost(Options options, IDisplayBackend backend, string version, Action<string> log)
+    {
+        _options = options;
+        _backend = backend;
+        _version = version;
+        _log = log;
+    }
+
+    public void Run()
+    {
+        s_current = this;
+        _window = CreateHiddenWindow();
+        _taskbarCreated = Native.RegisterWindowMessageW("TaskbarCreated");
+
+        using var watcher = new ForegroundWatcher(OnWindowEvent);
+        if (!watcher.HookActive) _log("Windows refused the hook for focus changes. Games will not be recognized.");
+
+        string exe = Environment.ProcessPath ?? Path.Combine(AppContext.BaseDirectory, "vibranceGUI.Agent.exe");
+        _core = new AgentCore(
+            _backend, watcher, new RecoveryStore(_options.DataDirectory), new SettingsStore(_options.DataDirectory),
+            new Autostart(exe), hotkey: this, _version, log: _log);
+
+        uint sessionId;
+        if (Native.ProcessIdToSessionId((uint)Environment.ProcessId, &sessionId) == 0) sessionId = 0;
+        using var pipe = new PipeServer(_options.PipeName ?? Protocol.PipeName((int)sessionId), _core.Connect, _log);
+        pipe.Idle += ReturnMemory;
+
+        try
+        {
+            _core.Start();
+            _tray = new TrayIcon(_window);
+            _tray.Show(Describe());
+            _core.StateChanged += () => _tray.Show(Describe());
+            ReturnMemory();
+            Loop(pipe);
+        }
+        finally
+        {
+            Stop();
+            _tray?.Dispose();
+            Native.DestroyWindow(_window);
+            s_current = null;
+        }
+    }
+
+    private void Loop(PipeServer pipe)
+    {
+        nint* handles = stackalloc nint[PipeServer.MostWaitHandles];
+        while (!_quit)
+        {
+            SetTimer();
+            int count = pipe.GetWaitHandles(new Span<nint>(handles, PipeServer.MostWaitHandles));
+            uint result = Native.MsgWaitForMultipleObjectsEx((uint)count, handles, Native.Infinite, Native.AllInput, Native.InputAvailable);
+            if (result == Native.WaitFailed)
+                throw new InvalidOperationException($"Waiting failed (error {Marshal.GetLastPInvokeError()}).");
+            if (result < count) pipe.OnSignaled(handles[result]);
+
+            Native.Message message;
+            while (Native.PeekMessageW(&message, 0, 0, 0, Native.Remove) != 0)
+            {
+                if (message.Id == Native.WmQuit) _quit = true;
+                Native.DispatchMessageW(&message);
+            }
+            if (_core.QuitRequested) _quit = true;
+        }
+    }
+
+    /// <summary>
+    /// A window timer and not the timeout of the wait function, because it also works while the tray menu is open and
+    /// has a message loop of its own.
+    /// </summary>
+    private void SetTimer()
+    {
+        if (_core.NextWake is { } wait && !_stopped)
+        {
+            Native.SetTimer(_window, TimerId, (uint)Math.Clamp(Math.Ceiling(wait.TotalMilliseconds), 1, int.MaxValue), 0);
+            _timerSet = true;
+        }
+        else if (_timerSet)
+        {
+            Native.KillTimer(_window, TimerId);
+            _timerSet = false;
+        }
+    }
+
+    private void Stop()
+    {
+        if (_stopped) return;
+        _stopped = true;
+        _core.Stop();
+    }
+
+    /// <summary>
+    /// After the start and after a window was closed, there is garbage that no further allocation would ever clean up,
+    /// because an idle process does not allocate.
+    /// </summary>
+    private static void ReturnMemory() => GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, blocking: true, compacting: true);
+
+    private void OnWindowEvent(WindowEvent windowEvent)
+    {
+        // Moving a window matters only if it is the game.
+        if (windowEvent == WindowEvent.Moved && _core.Controller.State.Game is null) return;
+        _core.Controller.NotifyForegroundChanged();
+        SetTimer();
+    }
+
+    private nint OnMessage(uint message, nint wParam, nint lParam)
+    {
+        switch (message)
+        {
+            case Native.WmTimer when (nuint)wParam == TimerId:
+                _core.Tick();
+                SetTimer();
+                return 0;
+
+            case Native.WmDisplayChange:
+            case Native.WmPowerBroadcast when wParam == Native.ResumeAutomatic:
+                _core.Controller.NotifyDisplaysChanged();
+                SetTimer();
+                return 1;
+
+            case Native.WmHotkey when wParam == _hotkeyId:
+                _core.Paused = !_core.Paused;
+                return 0;
+
+            case TrayIcon.CallbackMessage:
+                OnTray((uint)lParam & 0xFFFF, (short)(wParam & 0xFFFF), (short)(wParam >> 16 & 0xFFFF));
+                return 0;
+
+            case Native.WmEndSession when wParam != 0:
+                Stop(); // Windows may end the process as soon as this returns.
+                return 0;
+
+            case Native.WmClose:
+                _quit = true;
+                return 0;
+        }
+        // The Explorer was restarted and has forgotten all icons, or it is ready only now after the logon.
+        if (message == _taskbarCreated && message != 0) _tray?.Show(Describe(), again: true);
+        return Native.DefWindowProcW(_window, message, wParam, lParam);
+    }
+
+    private void OnTray(uint input, int x, int y)
+    {
+        switch (input)
+        {
+            case Native.NinSelect:
+            case Native.NinKeySelect:
+                OpenWindow();
+                break;
+            case Native.WmContextMenu:
+                ShowMenu(x, y);
+                break;
+        }
+    }
+
+    private void ShowMenu(int x, int y)
+    {
+        const uint open = 1, pause = 2, autostart = 3, quit = 4;
+        var state = _core.State;
+        uint chosen = _tray!.ChooseFromMenu(x, y,
+        [
+            new(0, Describe(), Enabled: false),
+            new(0, null),
+            new(open, "Open vibranceGUI", Default: true),
+            new(pause, WithHotkey(state.Paused ? "Resume" : "Pause", state.PauseHotkey)),
+            new(autostart, "Start with Windows", Checked: state.Autostart),
+            new(0, null),
+            new(quit, "Quit")
+        ]);
+        switch (chosen)
+        {
+            case open: OpenWindow(); break;
+            case pause: _core.Paused = !state.Paused; break;
+            case autostart: _core.SetAutostart(!state.Autostart); break;
+            case quit: _quit = true; break;
+        }
+
+        static string WithHotkey(string text, string? hotkey) => hotkey is null ? text : $"{text}\t{hotkey}";
+    }
+
+    /// <summary>What happens right now, for the tray icon.</summary>
+    private string Describe()
+    {
+        var state = _core.Controller.State;
+        if (state.Error is not null) return state.Error;
+        if (_core.Paused) return "Paused";
+        return state.Game is { } game ? $"{game.DisplayName} at {game.Level}%" : "Waiting for a game";
+    }
+
+    private void OpenWindow()
+    {
+        // Windows lets only the program with the last click put a window in front, and that is this one.
+        Native.AllowSetForegroundWindow(Native.AnyProcess);
+        if (_core.ShowWindow()) return;
+
+        string path = Path.Combine(AppContext.BaseDirectory, WindowExe);
+        Native.StartupInfo startup = default;
+        startup.Size = (uint)sizeof(Native.StartupInfo);
+        Native.ProcessInformation process;
+        fixed (char* commandLine = $"\"{path}\"")
+        {
+            if (File.Exists(path) && Native.CreateProcessW(path, commandLine, 0, 0, 0, 0, 0, AppContext.BaseDirectory, &startup, &process) != 0)
+            {
+                Native.CloseHandle(process.Thread);
+                Native.CloseHandle(process.Process);
+                return;
+            }
+        }
+        _log($"The window could not be started: {path}");
+        Native.MessageBoxW(0, $"The window of vibranceGUI could not be started:\n{path}", "vibranceGUI", Native.WarningIcon);
+    }
+
+    string? IHotkey.Set(string? combination)
+    {
+        if (combination is null)
+        {
+            if (_hotkey is not null) Native.UnregisterHotKey(_window, _hotkeyId);
+            _hotkey = null;
+            return null;
+        }
+        if (!KeyCombination.TryParse(combination, out var parsed, out string? problem)) throw new AgentException(problem);
+        if (parsed == _hotkey) return parsed.Text;
+
+        // First the new one, then the old one goes. If the new one is taken, nothing has changed.
+        int id = _hotkeyId == 1 ? 2 : 1;
+        if (Native.RegisterHotKey(_window, id, parsed.Modifiers | Native.NoRepeat, parsed.VirtualKey) == 0)
+            throw new AgentException($"{parsed.Text} is already used by another program.");
+        if (_hotkey is not null) Native.UnregisterHotKey(_window, _hotkeyId);
+        _hotkeyId = id;
+        _hotkey = parsed;
+        return parsed.Text;
+    }
+
+    private static nint CreateHiddenWindow()
+    {
+        nint module = Native.GetModuleHandleW(0);
+        fixed (char* className = "vibranceGUI.Agent")
+        {
+            var windowClass = new Native.WindowClass
+            {
+                Size = (uint)sizeof(Native.WindowClass),
+                Callback = &WindowProcedure,
+                Instance = module,
+                ClassName = className
+            };
+            // A normal window that is never shown. Message-only windows do not get to know about displays, power or the
+            // end of the session.
+            if (Native.RegisterClassExW(&windowClass) != 0
+                && Native.CreateWindowExW(Native.ToolWindow, className, className, Native.Popup, 0, 0, 0, 0, 0, 0, module, 0) is var window and not 0)
+                return window;
+        }
+        throw new InvalidOperationException($"The window for messages could not be created (error {Marshal.GetLastPInvokeError()}).");
+    }
+
+    [UnmanagedCallersOnly]
+    private static nint WindowProcedure(nint window, uint message, nint wParam, nint lParam)
+    {
+        // Messages arrive while the window is being created, before there is anything to handle them.
+        if (s_current is not { _core: not null } host || host._window != window) return Native.DefWindowProcW(window, message, wParam, lParam);
+        try
+        {
+            return host.OnMessage(message, wParam, lParam);
+        }
+        catch (Exception ex)
+        {
+            // An exception must not leave this method. It would end the process without restoring the displays.
+            host._log($"Handling message 0x{message:X} failed: {ex}");
+            return 0;
+        }
+    }
+}
