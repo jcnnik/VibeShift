@@ -35,13 +35,9 @@ internal static class Drawing
         element.BeginAnimation(property, new DoubleAnimation(to, TimeSpan.FromMilliseconds(milliseconds)) { EasingFunction = new QuadraticEase() });
     }
 
-    /// <summary>Goes on like a neon tube.</summary>
-    public static void Flicker(this UIElement element)
+    /// <summary>Shows that something else is on display now.</summary>
+    public static void FadeIn(this UIElement element)
     {
-        if (!MayMove) return;
-        var frames = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(550), FillBehavior = FillBehavior.Stop };
-        foreach (var (opacity, percent) in new[] { (0.12, 0), (0.12, 18), (1, 22), (0.25, 28), (1, 36), (0.6, 42), (1.0, 50) })
-            frames.KeyFrames.Add(new LinearDoubleKeyFrame(opacity, KeyTime.FromPercent(percent / 100.0)));
-        element.BeginAnimation(UIElement.OpacityProperty, frames);
+        if (MayMove) element.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(180)) { FillBehavior = FillBehavior.Stop });
     }
 }

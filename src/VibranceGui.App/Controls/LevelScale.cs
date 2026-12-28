@@ -6,12 +6,12 @@ using System.Windows.Media;
 
 namespace VibranceGui.App;
 
-/// <summary>A slider made of 51 tubes, one per percent. They light up to the level and are mirrored by the wet street.</summary>
+/// <summary>A slider made of 51 tubes, one per percent. They light up to the level.</summary>
 internal sealed class LevelScale : RangeBase
 {
     private static readonly Brush Dark = Drawing.Brush(Colors.White, 0.15);
 
-    private readonly DrawingVisual _glow = new(), _tipGlow = new(), _mirror = new(), _tubes = new();
+    private readonly DrawingVisual _tipGlow = new() { Opacity = 0.6 }, _tubes = new();
     private readonly VisualCollection _visuals;
     private Color _main = Colors.White, _second = Colors.White;
     private bool _lit;
@@ -19,7 +19,7 @@ internal sealed class LevelScale : RangeBase
 
     public LevelScale()
     {
-        _visuals = new VisualCollection(this) { _glow, _mirror, _tipGlow, _tubes };
+        _visuals = new VisualCollection(this) { _tipGlow, _tubes };
         Minimum = 50;
         Maximum = 100;
         Value = 50;
@@ -35,9 +35,6 @@ internal sealed class LevelScale : RangeBase
 
     /// <summary>Height of the first tube. The last one is as high as the control.</summary>
     public double Low { get; set; } = 14;
-
-    /// <summary>Height of the reflection below the control.</summary>
-    public double Reflection { get; set; } = 30;
 
     /// <summary>The user moved it. Not raised when the value is set from code.</summary>
     public event Action<int>? Moved;
@@ -74,44 +71,14 @@ internal sealed class LevelScale : RangeBase
     {
         if (ActualWidth <= 0) return;
         int current = (int)Math.Round(Value);
-        double strength = (current - 50) / 50.0, tip = HeightOf(current) + ActualHeight * 0.12, tipX = (current - 50) * Step;
+        double tip = HeightOf(current) + ActualHeight * 0.12, tipX = (current - 50) * Step;
         using (var context = _tubes.RenderOpen()) DrawTubes(context, current);
 
         using (var context = _tipGlow.RenderOpen())
         {
             if (_lit) context.DrawRoundedRectangle(Drawing.Brush(_main), null, new Rect(tipX - 2, ActualHeight - tip - 2, TubeWidth + 4, tip + 4), 4, 4);
         }
-        _tipGlow.Effect = Drawing.Blur(ActualHeight * 0.24);
-
-        using (var context = _glow.RenderOpen())
-        {
-            if (_lit && current > 50)
-            {
-                // The outline of the lit tubes, from the second colour to where the main one has got to.
-                var figure = new PathFigure { StartPoint = new Point(0, ActualHeight), IsClosed = true };
-                for (int level = 50; level <= current; level++)
-                    figure.Segments.Add(new LineSegment(new Point((level - 50) * Step + TubeWidth / 2, ActualHeight - HeightOf(level)), false));
-                figure.Segments.Add(new LineSegment(new Point(tipX + TubeWidth / 2, ActualHeight), false));
-                context.DrawGeometry(new LinearGradientBrush(_second, Between(strength), 0).Frozen(), null, new PathGeometry([figure]).Frozen());
-            }
-        }
-        _glow.Effect = Drawing.Blur(ActualHeight * 0.55);
-        _glow.Opacity = 0.35 + 0.55 * strength;
-
-        using (var context = _mirror.RenderOpen())
-        {
-            double top = ActualHeight + 4;
-            var box = new Rect(0, top, ActualWidth, Reflection);
-            context.PushClip(new RectangleGeometry(box));
-            context.DrawRectangle(Brushes.Transparent, null, box); // The mask covers the box of what is drawn.
-            context.PushTransform(new MatrixTransform(1, 0, 0, -1, 0, ActualHeight + top));
-            DrawTubes(context, current);
-            context.Pop();
-            context.Pop();
-        }
-        _mirror.Effect = Drawing.Blur(3);
-        _mirror.Opacity = 0.34;
-        _mirror.OpacityMask = Masks.FadeDown;
+        _tipGlow.Effect = Drawing.Blur(ActualHeight * 0.16);
     }
 
     private void DrawTubes(DrawingContext context, int current)

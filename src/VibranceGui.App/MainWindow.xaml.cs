@@ -97,7 +97,6 @@ internal sealed partial class MainWindow : Window
         HideMessage();
         LookForRunning();
         _session.Attach(link, state, FirstChoice(state, _runningNames));
-        Number.Flicker();
     }
 
     /// <summary>The game that is played, or one that runs, or the first one.</summary>
@@ -175,10 +174,10 @@ internal sealed partial class MainWindow : Window
         else Street.Glide(StreetPicture.RightFactorProperty, factor);
         Show(Line, comparing);
         Street.Split = comparing ? Line.Position : null;
-        Line.Show(look.Main, "Desktop", name);
+        Line.Show("Desktop", name);
         Dim.Glide(OpacityProperty, state.Paused ? 0.42 : empty ? 0.55 : 0);
         Floor.Fill = new RadialGradientBrush(look.Main, Color.FromArgb(0, look.Main.R, look.Main.G, look.Main.B)).Frozen();
-        Floor.Glide(OpacityProperty, empty || !lit ? 0 : 0.10 + strength * 0.24);
+        Floor.Glide(OpacityProperty, empty || !lit ? 0 : 0.05 + strength * 0.10);
     }
 
     private bool IsRunning(Profile profile) => profile.Id == _session.State?.ActiveProfileId || _runningNames.Contains(profile.ExeName);
@@ -227,12 +226,10 @@ internal sealed partial class MainWindow : Window
         content.Children.Add(new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.Medium, Margin = new Thickness(0, 9, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
 
         var face = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Child = content };
-        var layers = new Grid();
         if (selected)
         {
-            if (lit) layers.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = Drawing.Brush(look.Main), Opacity = 0.45, Effect = Drawing.Blur(26) });
             var ground = Color.FromRgb(0x11, 0x0e, 0x22);
-            var tint = PictureMath.Mix((ground.R, ground.G, ground.B), (look.Main.R, look.Main.G, look.Main.B), 0.3);
+            var tint = PictureMath.Mix((ground.R, ground.G, ground.B), (look.Main.R, look.Main.G, look.Main.B), 0.2);
             face.Background = Drawing.Slanted(Color.FromRgb(tint.R, tint.G, tint.B), ground);
             face.BorderBrush = Drawing.Brush(look.Main);
         }
@@ -241,9 +238,8 @@ internal sealed partial class MainWindow : Window
             face.SetResourceReference(Border.BackgroundProperty, "Glass");
             face.SetResourceReference(Border.BorderBrushProperty, "Line");
         }
-        layers.Children.Add(face);
 
-        var button = new Button { Content = layers, Width = 134, Margin = new Thickness(0, 0, 10, 0) };
+        var button = new Button { Content = face, Width = 134, Margin = new Thickness(0, 0, 10, 0) };
         button.SetResourceReference(StyleProperty, "Tile");
         AutomationProperties.SetName(button, live ? $"{name}, running" : name);
         AutomationProperties.SetItemStatus(button, selected ? "selected" : "");
@@ -268,7 +264,7 @@ internal sealed partial class MainWindow : Window
     private void Select(string? profileId)
     {
         EndPreview();
-        if (_session.Select(profileId)) Number.Flicker();
+        if (_session.Select(profileId)) Number.FadeIn();
     }
 
     private void OnLineMoved(object sender, RoutedPropertyChangedEventArgs<double> e)
@@ -290,7 +286,7 @@ internal sealed partial class MainWindow : Window
 
     private async void OnPause(object sender, RoutedEventArgs e)
     {
-        if (await _session.SendAsync(l => l.SetPausedAsync(_session.State?.Paused != true))) Number.Flicker();
+        if (await _session.SendAsync(l => l.SetPausedAsync(_session.State?.Paused != true))) Number.FadeIn();
     }
 
     private void OnMenu(object sender, RoutedEventArgs e)
@@ -413,34 +409,15 @@ internal sealed partial class MainWindow : Window
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         RefreshLevel(); // Only now it is known which display the window is on.
-        LetItRain();
-        if (!Drawing.MayMove) return;
-        var power = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1100), FillBehavior = FillBehavior.Stop };
-        foreach (var (opacity, percent) in new[] { (0.92, 0), (0.35, 9), (0.85, 13), (0.2, 24), (0.6, 29), (0, 48) })
-            power.KeyFrames.Add(new LinearDoubleKeyFrame(opacity, KeyTime.FromPercent(percent / 100.0)));
-        Darkness.BeginAnimation(OpacityProperty, power);
-    }
-
-    /// <summary>Only while somebody can see it.</summary>
-    private void LetItRain()
-    {
-        Show(Drops, WindowSettings.Rain && Drawing.MayMove);
-        Drops.Falling = WindowSettings.Rain && IsActive && WindowState != WindowState.Minimized;
+        if (Drawing.MayMove) Darkness.BeginAnimation(OpacityProperty, new DoubleAnimation(0.9, 0, TimeSpan.FromMilliseconds(300)) { FillBehavior = FillBehavior.Stop });
     }
 
     protected override void OnActivated(EventArgs e)
     {
         base.OnActivated(e);
-        LetItRain();
         if (_session.State is null) return;
         LookForRunning(); // The user may have started the game in the meantime.
         Refresh();
-    }
-
-    protected override void OnDeactivated(EventArgs e)
-    {
-        base.OnDeactivated(e);
-        LetItRain();
     }
 
     private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();

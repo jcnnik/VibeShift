@@ -2,7 +2,7 @@
 version: 2
 name: vibranceGUI
 description: |
-  A small Windows utility that makes games look more vivid. The window is a rainy street at night. Its neon signs show what more colour does to a picture, and the level itself is a neon sign as well. Dark only.
+  A small Windows utility that makes games look more vivid. The window is a street at night. Its neon signs show what more colour does to a picture, and the level itself is a neon sign as well. Everything around them is calm. Dark only.
 
 colors:
   night: "#07060F"
@@ -40,7 +40,7 @@ sizes:
 
 ## Idea
 
-The user cannot judge a number like "85 %". So the window shows it: the street has the colours of the desktop on the left of the line and those of the game on the right. Everything that glows gets stronger with the level. While paused, the lights are off.
+The user cannot judge a number like "85 %". So the window shows it: the street has the colours of the desktop on the left of the line and those of the game on the right. While paused, the lights are off.
 
 ## Colour
 
@@ -67,8 +67,7 @@ A left click on the tray icon opens it, a right click shows the menu. It has the
 
 ## Motion
 
-- The number flickers once when the window opens, when another game is selected and when pause changes.
-- Rain falls only while the window is in front, and it can be switched off.
+- The number fades in briefly when another game is selected and when pause changes. Nothing flickers.
 - The picture follows the mouse by at most 7 pixels.
 - Nothing moves if Windows has animations turned off.
 
@@ -82,7 +81,7 @@ A left click on the tray icon opens it, a right click shows the menu. It has the
 ## Do not
 
 - No light mode.
-- No second number for the same thing, no labels for what is obvious. Effects are fine, clutter is not.
+- No second number for the same thing, no labels for what is obvious. The number and the end of the scale have a small glow. Cards, tiles, switches and lines have none.
 - No overlay over a game, ever. That is a rule for anti-cheat, not for looks.
 - No logos of games other than the icon in their own .exe file.
 

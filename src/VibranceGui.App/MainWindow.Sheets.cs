@@ -178,7 +178,6 @@ internal sealed partial class MainWindow
     private void FillSettings(AgentState state)
     {
         AutostartSwitch.IsChecked = state.Autostart;
-        RainSwitch.IsChecked = WindowSettings.Rain;
         if (!_recording) HotkeyButton.Content = state.PauseHotkey?.Replace("+", " + ") ?? "None";
         VersionText.Text = $"Version {state.AgentVersion}";
 
@@ -198,12 +197,6 @@ internal sealed partial class MainWindow
     }
 
     private async void OnAutostart(object sender, RoutedEventArgs e) => await _session.SendAsync(l => l.SetAutostartAsync(AutostartSwitch.IsChecked == true));
-
-    private void OnRain(object sender, RoutedEventArgs e)
-    {
-        WindowSettings.SetRain(RainSwitch.IsChecked == true);
-        LetItRain();
-    }
 
     private void OnHotkey(object sender, RoutedEventArgs e)
     {
