@@ -45,7 +45,7 @@ The user cannot judge a number like "85 %". So the window shows it: the street h
 ## Colour
 
 - Each game has two colours, a main one and a second one. They come from its icon, see `PictureMath.Accents`. Games without a colourful icon get a fixed pair that depends on their name.
-- The main colour is used for the light of the number, the end of the scale, the selected tile, switches and the logo. The scale starts with the second colour.
+- The main colour is used for the light of the number, the end of the scale, the selected tile and switches. The logo keeps its own colours: a V, grey for the desktop on the left and orange to violet for the game on the right. The scale starts with the second colour.
 - State is never shown by colour alone. A paused window says "Paused", a running game says "Running now".
 - Text has a contrast of at least 4.5 : 1. `tests/VibranceGui.App.Tests` checks it.
 

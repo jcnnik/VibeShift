@@ -10,6 +10,11 @@
     <SolidColorBrush x:Key="Line" Color="#1FFFFFFF" />
     <SolidColorBrush x:Key="Hover" Color="#1AFFFFFF" />
     <SolidColorBrush x:Key="Off" Color="#33FFFFFF" />
+    <LinearGradientBrush x:Key="LogoGame" MappingMode="Absolute" StartPoint="50,9" EndPoint="34,56">
+        <GradientStop Offset="0" Color="#FFB03A" />
+        <GradientStop Offset="0.5" Color="#FF4F7B" />
+        <GradientStop Offset="1" Color="#A94DFF" />
+    </LinearGradientBrush>
     <!-- Replaced in each window by the colour of the selected game. -->
     <SolidColorBrush x:Key="Accent" Color="#9DB8FF" />
 </ResourceDictionary>

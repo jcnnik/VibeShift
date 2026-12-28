@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 18"><defs><radialGradient id="g" cx=".34" cy=".28" r=".85"><stop offset="0" stop-color="#b9c4cd"/><stop offset=".55" stop-color="#8896a3"/><stop offset="1" stop-color="#5f6d7a"/></radialGradient><radialGradient id="r" cx=".34" cy=".28" r=".85"><stop offset="0" stop-color="#ff9c86"/><stop offset=".5" stop-color="#ec5a4b"/><stop offset="1" stop-color="#b32f2b"/></radialGradient><clipPath id="a"><rect x="0" y="0" width="8.450" height="18"/></clipPath><clipPath id="b"><rect x="9.550" y="0" width="9" height="18"/></clipPath></defs><circle cx="9" cy="9" r="8.500" fill="url(#g)" clip-path="url(#a)"/><circle cx="9" cy="9" r="8.500" fill="url(#r)" clip-path="url(#b)"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="5 5.5 54 54">
+  <!-- The left half is the desktop, the right half is the game. vibranceGUI.ico holds the same picture in all sizes. -->
+  <linearGradient id="game" gradientUnits="userSpaceOnUse" x1="50" y1="9" x2="34" y2="56">
+    <stop offset="0" stop-color="#FFB03A"/>
+    <stop offset=".5" stop-color="#FF4F7B"/>
+    <stop offset="1" stop-color="#A94DFF"/>
+  </linearGradient>
+  <g stroke-width="4" stroke-linejoin="round">
+    <path d="M8 11H20L31 39V54H26Z" fill="#918DAB" stroke="#918DAB"/>
+    <path d="M56 11H44L33 39V54H38Z" fill="url(#game)" stroke="url(#game)"/>
+  </g>
+</svg>

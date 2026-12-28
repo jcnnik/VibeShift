@@ -47,9 +47,13 @@
         <!-- Title bar -->
         <DockPanel VerticalAlignment="Top" Height="48" LastChildFill="False">
             <Viewbox Width="20" Height="20" Margin="20,0,10,0" IsHitTestVisible="False">
-                <Canvas Width="18" Height="18">
-                    <Path Data="M8.25,1 A8,8 0 0 0 8.25,17 Z" Fill="#8F8BAB" />
-                    <Path Data="M9.75,1 A8,8 0 0 1 9.75,17 Z" Fill="{DynamicResource Accent}" />
+                <!-- The same as assets/vibranceGUI.svg. -->
+                <Canvas Width="54" Height="54">
+                    <Canvas.RenderTransform>
+                        <TranslateTransform X="-5" Y="-5.5" />
+                    </Canvas.RenderTransform>
+                    <Path Data="M8,11 H20 L31,39 V54 H26 Z" Fill="#918DAB" Stroke="#918DAB" StrokeThickness="4" StrokeLineJoin="Round" />
+                    <Path Data="M56,11 H44 L33,39 V54 H38 Z" Fill="{StaticResource LogoGame}" Stroke="{StaticResource LogoGame}" StrokeThickness="4" StrokeLineJoin="Round" />
                 </Canvas>
             </Viewbox>
             <TextBlock Text="vibranceGUI" FontWeight="SemiBold" VerticalAlignment="Center" IsHitTestVisible="False" />
