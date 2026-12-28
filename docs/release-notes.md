@@ -1,6 +1,6 @@
 The first release of VibeShift. It gives your games more colour with the digital vibrance of your NVIDIA GPU, and puts everything back when you leave them.
 
-VibeShift is made by Verix and based on [vibranceGUI by juv](https://github.com/juv/vibranceGUI). It has new code, a new window and now also a name of its own. Versions 3.0.0 and 3.0.1 in this repository were the same program under its old name.
+VibeShift is made by Verix and based on [vibranceGUI by juv](https://github.com/juv/vibranceGUI). It has new code, a new window and a name of its own.
 
 **What it does**
 

@@ -51,7 +51,7 @@ Settings are in `%APPDATA%\VibeShift`.
 
 ### Coming from vibranceGUI
 
-VibeShift takes over your games and levels at the first start, and the files of vibranceGUI stay as they are. Only one of the two can run at a time. If vibranceGUI is running, the window offers to close it. If Windows still starts vibranceGUI, the window offers to start VibeShift in its place. Versions 3.0.0 and 3.0.1 in this repository are VibeShift under its first name.
+VibeShift takes over your games and levels at the first start, and the files of vibranceGUI stay as they are. Only one of the two can run at a time. If vibranceGUI is running, the window offers to close it. If Windows still starts vibranceGUI, the window offers to start VibeShift in its place.
 
 ## What is different from vibranceGUI
 
