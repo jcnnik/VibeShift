@@ -72,11 +72,22 @@ Test("the picture only adds what the display does not show yet", () =>
     Check(PictureMath.Relative(50, 70) < 1, "a game below the desktop loses colour");
 });
 
-Test("marks go from almost grey to full colour", () =>
+Test("the scale only rises", () =>
 {
-    int Spread(int level) { var (r, g, b) = PictureMath.MarkColour(level); return Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)); }
-    Check(Spread(50) < 16, $"50 % has a spread of {Spread(50)}");
-    Check(Spread(100) > 120, $"100 % has a spread of {Spread(100)}");
+    Check(PictureMath.Rise(50) == 0 && PictureMath.Rise(100) == 1, "the ends");
+    for (int level = 51; level <= 100; level++) Check(PictureMath.Rise(level) > PictureMath.Rise(level - 1), $"at {level}");
+});
+
+Test("the colours of a game come from its icon", () =>
+{
+    byte[] Icon(params (byte R, byte G, byte B, int Count)[] parts) => [.. parts.SelectMany(p => Enumerable.Repeat(new byte[] { p.B, p.G, p.R, 255 }, p.Count).SelectMany(x => x))];
+    var (main, second) = PictureMath.Accents(Icon((200, 20, 30, 60), (20, 40, 180, 30), (255, 255, 255, 40)))!.Value;
+    Check(main.R > 200 && main.G < 130 && main.B < 130, $"red became {main}");
+    Check(second.B > 200 && second.R < 130, $"blue became {second}");
+    (main, second) = PictureMath.Accents(Icon((20, 180, 40, 100)))!.Value;
+    Check(main != second && main.G > 200, "one colour is enough");
+    Check(PictureMath.Accents(Icon((128, 128, 128, 100), (255, 255, 255, 50))) is null, "grey has no colour");
+    Check(PictureMath.Accents(new byte[64 * 4]) is null, "an empty icon has no colour");
 });
 
 Test("colouring a full window is fast enough to follow the slider", () =>
@@ -93,22 +104,19 @@ Test("colouring a full window is fast enough to follow the slider", () =>
 XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
 string[] KeysOf(string file) => [.. XDocument.Load(Path.Combine(app, file)).Root!.Elements().Select(e => (string)e.Attribute(x + "Key")!).Where(k => k is not null)];
 
-Test("light and dark define the same names", () =>
-    Check(KeysOf("Look/Light.xaml").Order().SequenceEqual(KeysOf("Look/Dark.xaml").Order()), "they differ"));
-
 Test("every resource that is used exists", () =>
 {
-    var known = KeysOf("Look/Light.xaml").Concat(KeysOf("Look/Styles.xaml")).ToHashSet();
+    var known = KeysOf("Look/Colours.xaml").Concat(KeysOf("Look/Styles.xaml")).ToHashSet();
     int uses = 0;
     foreach (string file in Directory.EnumerateFiles(app, "*", SearchOption.AllDirectories).Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && (f.EndsWith(".xaml") || f.EndsWith(".cs"))))
     {
         string text = File.ReadAllText(file);
-        var names = Regex.Matches(text, @"\{(?:Static|Dynamic)Resource (\w+)\}").Concat(Regex.Matches(text, "SetResourceReference\\([\\w.]+, \"(\\w+)\"\\)"))
-            .Concat(Regex.Matches(text, "TextButton\\([^\\n]*?, \"(\\w+)\", ")).Concat(Regex.Matches(text, "SetResourceReference\\([\\w.]+, \\w+ \\? \"(\\w+)\"")).Concat(Regex.Matches(text, "SetResourceReference\\([\\w.]+, \\w+ \\? \"\\w+\" : \"(\\w+)\""));
-        foreach (Match match in names)
+        var names = Regex.Matches(text, @"\{(?:Static|Dynamic)Resource (\w+)\}").Select(m => m.Groups[1].Value)
+            .Concat(Regex.Matches(text, @"SetResourceReference\([\w.]+, ([^;]*)\);").SelectMany(m => Regex.Matches(m.Groups[1].Value, "\"(\\w+)\"")).Select(m => m.Groups[1].Value));
+        foreach (string name in names)
         {
             uses++;
-            Check(known.Contains(match.Groups[1].Value), $"{Path.GetFileName(file)} uses {match.Groups[1].Value}");
+            Check(known.Contains(name), $"{Path.GetFileName(file)} uses {name}");
         }
     }
     Check(uses > 60, $"only {uses} uses found, the search is broken");
@@ -116,15 +124,12 @@ Test("every resource that is used exists", () =>
 
 Test("text has enough contrast", () =>
 {
-    foreach (string look in new[] { "Light", "Dark" })
+    var colours = XDocument.Load(Path.Combine(app, "Look/Colours.xaml")).Root!.Elements()
+        .ToDictionary(e => (string)e.Attribute(x + "Key")!, e => (string)e.Attribute("Color")!);
+    foreach (var (text, ground) in new[] { ("Ink", "Panel"), ("Mute", "Panel"), ("Ink", "Night"), ("Mute", "Night"), ("OnInk", "Ink") })
     {
-        var colours = XDocument.Load(Path.Combine(app, $"Look/{look}.xaml")).Root!.Elements().Where(e => e.Attribute("Color") is not null)
-            .ToDictionary(e => (string)e.Attribute(x + "Key")!, e => (string)e.Attribute("Color")!);
-        foreach (var (text, ground) in new[] { ("Ink", "Panel"), ("Ink2", "Panel"), ("Mute", "Panel"), ("Ink", "Fill"), ("Ink", "FillHover"), ("Ink2", "Fill"), ("Mute", "Fill"), ("Panel", "Ink"), ("OnInkMute", "Ink"), ("OnPicture", "PictureBack") })
-        {
-            double ratio = Contrast(colours[text], colours[ground]);
-            Check(ratio >= 4.5, $"{look}: {text} on {ground} is {ratio:F2}");
-        }
+        double ratio = Contrast(colours[text], colours[ground]);
+        Check(ratio >= 4.5, $"{text} on {ground} is {ratio:F2}");
     }
 });
 

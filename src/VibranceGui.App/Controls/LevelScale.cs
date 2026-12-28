@@ -6,65 +6,135 @@ using System.Windows.Media;
 
 namespace VibranceGui.App;
 
-/// <summary>A slider drawn as one mark per percent. The marks get more colourful to the right.</summary>
+/// <summary>A slider made of 51 tubes, one per percent. They light up to the level and are mirrored by the wet street.</summary>
 internal sealed class LevelScale : RangeBase
 {
-    private const double MarkWidth = 5, LowMark = 34, HighMark = 60;
-    private static readonly Brush[] Colours = [.. Enumerable.Range(50, 51).Select(Colour)];
+    private static readonly Brush Dark = Drawing.Brush(Colors.White, 0.15);
 
-    public static readonly DependencyProperty CurrentBrushProperty = DependencyProperty.Register(
-        nameof(CurrentBrush), typeof(Brush), typeof(LevelScale), new FrameworkPropertyMetadata(Brushes.Black, FrameworkPropertyMetadataOptions.AffectsRender));
-
-    public static readonly DependencyProperty RestBrushProperty = DependencyProperty.Register(
-        nameof(RestBrush), typeof(Brush), typeof(LevelScale), new FrameworkPropertyMetadata(Brushes.LightGray, FrameworkPropertyMetadataOptions.AffectsRender));
-
+    private readonly DrawingVisual _glow = new(), _tipGlow = new(), _mirror = new(), _tubes = new();
+    private readonly VisualCollection _visuals;
+    private Color _main = Colors.White, _second = Colors.White;
+    private bool _lit;
     private int _wheel;
 
     public LevelScale()
     {
+        _visuals = new VisualCollection(this) { _glow, _mirror, _tipGlow, _tubes };
         Minimum = 50;
         Maximum = 100;
         Value = 50;
         SmallChange = 1;
         LargeChange = 5;
-        Height = HighMark;
         Focusable = true;
         IsTabStop = true;
         Cursor = Cursors.SizeWE;
-        IsEnabledChanged += (_, _) => InvalidateVisual();
+        SizeChanged += (_, _) => Draw();
     }
+
+    public double TubeWidth { get; set; } = 7;
+
+    /// <summary>Height of the first tube. The last one is as high as the control.</summary>
+    public double Low { get; set; } = 14;
+
+    /// <summary>Height of the reflection below the control.</summary>
+    public double Reflection { get; set; } = 30;
 
     /// <summary>The user moved it. Not raised when the value is set from code.</summary>
     public event Action<int>? Moved;
 
-    public Brush CurrentBrush { get => (Brush)GetValue(CurrentBrushProperty); set => SetValue(CurrentBrushProperty, value); }
-    public Brush RestBrush { get => (Brush)GetValue(RestBrushProperty); set => SetValue(RestBrushProperty, value); }
-
     public bool IsDragging => IsMouseCaptured;
+
+    protected override int VisualChildrenCount => _visuals.Count;
+    protected override Visual GetVisualChild(int index) => _visuals[index];
+
+    // A Control expects its child to be a UIElement and would measure it.
+    protected override Size MeasureOverride(Size constraint) => default;
+    protected override Size ArrangeOverride(Size arrangeBounds) => arrangeBounds;
 
     /// <summary>Moves it like the user would. For the snapshot tool.</summary>
     internal void RaiseMovedForTest(int level) => MoveTo(level);
 
-    protected override void OnRender(DrawingContext context)
+    /// <param name="main">Colour on the right.</param>
+    /// <param name="second">Colour on the left.</param>
+    /// <param name="lit">False looks like a sign without power, but it can still be moved.</param>
+    public void Show(Color main, Color second, bool lit)
     {
-        // Without a background the gaps between the marks would not react to the mouse.
-        context.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+        if ((_main, _second, _lit) == (main, second, lit)) return;
+        (_main, _second, _lit) = (main, second, lit);
+        Draw();
+    }
+
+    /// <summary>Without a background the gaps between the tubes would not react to the mouse.</summary>
+    protected override void OnRender(DrawingContext context) =>
+        context.DrawRectangle(Brushes.Transparent, null, new Rect(-4, -8, ActualWidth + 8, ActualHeight + 16));
+
+    private double HeightOf(int level) => Low + (ActualHeight - Low) * PictureMath.Rise(level);
+
+    private void Draw()
+    {
+        if (ActualWidth <= 0) return;
         int current = (int)Math.Round(Value);
-        double step = Step, middle = ActualHeight / 2;
-        for (int i = 0; i <= 50; i++)
+        double strength = (current - 50) / 50.0, tip = HeightOf(current) + ActualHeight * 0.12, tipX = (current - 50) * Step;
+        using (var context = _tubes.RenderOpen()) DrawTubes(context, current);
+
+        using (var context = _tipGlow.RenderOpen())
         {
-            int level = 50 + i;
-            bool here = level == current && IsEnabled;
-            double height = here ? HighMark : LowMark;
-            var brush = here ? CurrentBrush : level < current && IsEnabled ? Colours[i] : RestBrush;
-            context.DrawRoundedRectangle(brush, null, new Rect(i * step, middle - height / 2, MarkWidth, height), MarkWidth / 2, MarkWidth / 2);
+            if (_lit) context.DrawRoundedRectangle(Drawing.Brush(_main), null, new Rect(tipX - 2, ActualHeight - tip - 2, TubeWidth + 4, tip + 4), 4, 4);
         }
+        _tipGlow.Effect = Drawing.Blur(ActualHeight * 0.24);
+
+        using (var context = _glow.RenderOpen())
+        {
+            if (_lit && current > 50)
+            {
+                // The outline of the lit tubes, from the second colour to where the main one has got to.
+                var figure = new PathFigure { StartPoint = new Point(0, ActualHeight), IsClosed = true };
+                for (int level = 50; level <= current; level++)
+                    figure.Segments.Add(new LineSegment(new Point((level - 50) * Step + TubeWidth / 2, ActualHeight - HeightOf(level)), false));
+                figure.Segments.Add(new LineSegment(new Point(tipX + TubeWidth / 2, ActualHeight), false));
+                context.DrawGeometry(new LinearGradientBrush(_second, Between(strength), 0).Frozen(), null, new PathGeometry([figure]).Frozen());
+            }
+        }
+        _glow.Effect = Drawing.Blur(ActualHeight * 0.55);
+        _glow.Opacity = 0.35 + 0.55 * strength;
+
+        using (var context = _mirror.RenderOpen())
+        {
+            double top = ActualHeight + 4;
+            var box = new Rect(0, top, ActualWidth, Reflection);
+            context.PushClip(new RectangleGeometry(box));
+            context.DrawRectangle(Brushes.Transparent, null, box); // The mask covers the box of what is drawn.
+            context.PushTransform(new MatrixTransform(1, 0, 0, -1, 0, ActualHeight + top));
+            DrawTubes(context, current);
+            context.Pop();
+            context.Pop();
+        }
+        _mirror.Effect = Drawing.Blur(3);
+        _mirror.Opacity = 0.34;
+        _mirror.OpacityMask = Masks.FadeDown;
+    }
+
+    private void DrawTubes(DrawingContext context, int current)
+    {
+        for (int level = 50; level <= 100; level++)
+        {
+            bool tip = _lit && level == current;
+            double height = HeightOf(level) + (tip ? ActualHeight * 0.12 : 0);
+            var brush = tip ? Brushes.White : _lit && level < current ? Drawing.Brush(Between((level - 50) / 50.0)) : Dark;
+            context.DrawRoundedRectangle(brush, null, new Rect((level - 50) * Step, ActualHeight - height, TubeWidth, height), TubeWidth / 2, TubeWidth / 2);
+        }
+    }
+
+    private Color Between(double share)
+    {
+        var (r, g, b) = PictureMath.Mix((_second.R, _second.G, _second.B), (_main.R, _main.G, _main.B), share);
+        return Color.FromRgb(r, g, b);
     }
 
     protected override void OnValueChanged(double oldValue, double newValue)
     {
         base.OnValueChanged(oldValue, newValue);
-        InvalidateVisual();
+        Draw();
     }
 
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -119,9 +189,9 @@ internal sealed class LevelScale : RangeBase
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
 
-    private double Step => Math.Max(0, ActualWidth - MarkWidth) / 50;
+    private double Step => Math.Max(0, ActualWidth - TubeWidth) / 50;
 
-    private double LevelAt(double x) => Step <= 0 ? Value : 50 + (x - MarkWidth / 2) / Step;
+    private double LevelAt(double x) => Step <= 0 ? Value : 50 + (x - TubeWidth / 2) / Step;
 
     private void MoveTo(double value)
     {
@@ -129,14 +199,6 @@ internal sealed class LevelScale : RangeBase
         if (level == (int)Math.Round(Value)) return;
         Value = level;
         Moved?.Invoke(level);
-    }
-
-    private static Brush Colour(int level)
-    {
-        var (r, g, b) = PictureMath.MarkColour(level);
-        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
-        brush.Freeze();
-        return brush;
     }
 
     private sealed class Peer(LevelScale owner) : RangeBaseAutomationPeer(owner), System.Windows.Automation.Provider.IRangeValueProvider

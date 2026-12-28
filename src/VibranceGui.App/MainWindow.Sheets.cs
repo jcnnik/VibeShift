@@ -11,7 +11,7 @@ using VibranceGui.Windows;
 
 namespace VibranceGui.App;
 
-/// <summary>The panel on the right: add a game, all games, settings.</summary>
+/// <summary>The panel on the right: add a game, or settings.</summary>
 internal sealed partial class MainWindow
 {
     /// <summary>File names (without .exe) that are not games but often run, so they go to the end of the list.</summary>
@@ -25,9 +25,7 @@ internal sealed partial class MainWindow
     private FrameworkElement? _openSheet;
     private UIElement? _focusBefore;
     private IReadOnlyList<RunningProgram> _running = [];
-    private bool _suggested;
     private bool _recording;
-    private long _removedAt = -1000;
 
     /// <summary>Lists the running programs. The snapshot tool replaces it.</summary>
     internal Func<IReadOnlyList<RunningProgram>> ListRunning { get; set; } = RunningPrograms.List;
@@ -38,20 +36,19 @@ internal sealed partial class MainWindow
     {
         if (_openSheet is null) _focusBefore = Keyboard.FocusedElement as UIElement;
         Show(AddSheet, sheet == AddSheet);
-        Show(GamesSheet, sheet == GamesSheet);
         Show(SettingsSheet, sheet == SettingsSheet);
-        SheetTitle.Text = sheet == AddSheet ? "Add a game" : sheet == GamesSheet ? "Your games" : "Settings";
-        bool slide = _openSheet is null && SystemParameters.ClientAreaAnimation;
+        SheetTitle.Text = sheet == AddSheet ? "Add a game" : "Settings";
+        bool slide = _openSheet is null && Drawing.MayMove;
         _openSheet = sheet;
         if (sheet == AddSheet)
         {
-            _running = Running();
+            LookForRunning();
             SearchBox.Text = "";
         }
         Show(SheetLayer, true);
         RefreshSheet();
         SheetOffset.BeginAnimation(TranslateTransform.XProperty, slide
-            ? new DoubleAnimation(Sheet.Width, 0, TimeSpan.FromMilliseconds(220)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
+            ? new DoubleAnimation(Sheet.Width + 24, 0, TimeSpan.FromMilliseconds(280)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
             : null);
         // Only visible elements can take the focus, and this one becomes visible with the next layout.
         Dispatcher.BeginInvoke(() => (sheet == AddSheet ? (UIElement)SearchBox : SheetClose).Focus(), System.Windows.Threading.DispatcherPriority.Input);
@@ -70,9 +67,8 @@ internal sealed partial class MainWindow
 
     private void RefreshSheet()
     {
-        if (_state is not { } state || _openSheet is null) return;
+        if (_session.State is not { } state || _openSheet is null) return;
         if (_openSheet == AddSheet) FillRunning();
-        else if (_openSheet == GamesSheet) FillGames(state);
         else FillSettings(state);
     }
 
@@ -83,8 +79,10 @@ internal sealed partial class MainWindow
 
     private void OnWindowKey(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Escape || _recording || _openSheet is null) return;
-        CloseSheet();
+        if (e.Key != Key.Escape || _recording) return;
+        if (MenuLayer.Visibility == Visibility.Visible) CloseMenu();
+        else if (_openSheet is not null) CloseSheet();
+        else return;
         e.Handled = true;
     }
 
@@ -116,11 +114,6 @@ internal sealed partial class MainWindow
 
     private void FillSuggestions()
     {
-        if (!_suggested)
-        {
-            _suggested = true;
-            _running = Running();
-        }
         var likely = _running.Where(p => !IsNoGame(p)).Take(2).ToList();
         Fill(Suggestions, ProgramsKey(likely), () =>
         {
@@ -132,34 +125,46 @@ internal sealed partial class MainWindow
     /// <summary>The rows look different as soon as a program is in the list of games.</summary>
     private string ProgramsKey(List<RunningProgram> programs) => programs.Count == 0
         ? $"none of {_running.Count}"
-        : string.Join('|', programs.Select(p => p.ExeName + p.WindowTitle + _state?.Profiles.Any(g => g.ExeName.Equals(p.ExeName, StringComparison.OrdinalIgnoreCase))));
+        : string.Join('|', programs.Select(p => p.ExeName + p.WindowTitle + (Existing(p.ExeName) is not null)));
 
-    private Border ProgramRow(RunningProgram program)
+    private Profile? Existing(string exeName) => _session.State?.Profiles.FirstOrDefault(p => p.ExeName.Equals(exeName, StringComparison.OrdinalIgnoreCase));
+
+    private DockPanel ProgramRow(RunningProgram program)
     {
-        var existing = _state?.Profiles.FirstOrDefault(p => p.ExeName.Equals(program.ExeName, StringComparison.OrdinalIgnoreCase));
-        var button = existing is null
-            ? TextButton("Add", "InkButton", async () => await AddAsync(program.ExeName, program.ExePath, program.WindowTitle.Trim()))
-            : TextButton("Added", "PlainButton", null);
-        button.IsEnabled = existing is null;
-        button.MinWidth = 78;
-        AutomationProperties.SetName(button, existing is null ? $"Add {program.WindowTitle}" : $"{program.WindowTitle} is in your list");
-        return Row(program.WindowTitle, program.ExeName, 64, button);
+        bool added = Existing(program.ExeName) is not null;
+        var button = new Button { Content = added ? "Added" : "Add", IsEnabled = !added, MinWidth = 66, VerticalAlignment = VerticalAlignment.Center };
+        button.SetResourceReference(StyleProperty, added ? "PillButton" : "WhiteButton");
+        button.Height = 36;
+        button.Click += async (_, _) => await AddAsync(program.ExeName, program.ExePath, program.WindowTitle.Trim());
+        AutomationProperties.SetName(button, added ? $"{program.WindowTitle} is in your list" : $"Add {program.WindowTitle}");
+
+        var badge = GameLook.Of(program.WindowTitle.Trim(), program.ExePath).Badge(36);
+        badge.Margin = new Thickness(0, 0, 12, 0);
+        var small = new TextBlock { Text = program.ExeName, Margin = new Thickness(0, 2, 0, 0) };
+        small.SetResourceReference(StyleProperty, "Quiet");
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 12, 0) };
+        text.Children.Add(new TextBlock { Text = program.WindowTitle, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis });
+        text.Children.Add(small);
+
+        var row = new DockPanel { Height = 62 };
+        DockPanel.SetDock(button, System.Windows.Controls.Dock.Right);
+        row.Children.Add(button);
+        row.Children.Add(badge);
+        row.Children.Add(text);
+        return row;
     }
 
     private async Task AddAsync(string exeName, string? exePath, string name)
     {
-        FlushLevel();
-        if (_state is not { } state) return;
-        var existing = state.Profiles.FirstOrDefault(p => p.ExeName.Equals(exeName, StringComparison.OrdinalIgnoreCase));
-        if (existing is null)
+        _session.Flush();
+        if (_session.State is not { } state) return;
+        if (Existing(exeName) is null)
         {
             var added = new Profile { ExeName = exeName, ExePath = exePath, Name = name.Length <= 60 ? name : "", Level = Level.DefaultForGames };
-            if (!await SendAsync(l => l.SaveProfilesAsync(state.Profiles.Add(added)))) return;
-            existing = _state?.Profiles.FirstOrDefault(p => p.ExeName.Equals(exeName, StringComparison.OrdinalIgnoreCase));
+            if (!await _session.SendAsync(l => l.SaveProfilesAsync(state.Profiles.Add(added)))) return;
         }
-        _selected = existing?.Id;
         CloseSheet();
-        Refresh();
+        Select(Existing(exeName)?.Id);
     }
 
     private async void OnBrowse(object sender, RoutedEventArgs e)
@@ -168,66 +173,12 @@ internal sealed partial class MainWindow
         if (dialog.ShowDialog(this) == true) await AddAsync(Path.GetFileName(dialog.FileName), dialog.FileName, "");
     }
 
-    // ---------------------------------------------------------------- all games
-
-    private void FillGames(AgentState state)
-    {
-        Fill(GamesList, string.Join('|', state.Profiles.Select(p => $"{p.Id}{p.DisplayName}{p.Level}")), () =>
-        {
-            foreach (var profile in state.Profiles) GamesList.Children.Add(GameRow(profile));
-        });
-    }
-
-    private Border GameRow(Profile profile)
-    {
-        var remove = TextButton("Remove", "PlainButton", async () => await RemoveAsync(profile.Id));
-        remove.Margin = new Thickness(6, 0, -14, 0);
-        AutomationProperties.SetName(remove, $"Remove {profile.DisplayName}");
-        var level = new TextBlock { Text = $"{profile.Level}%", VerticalAlignment = VerticalAlignment.Center };
-        level.SetResourceReference(TextBlock.ForegroundProperty, "Mute");
-        var right = new StackPanel { Orientation = Orientation.Horizontal };
-        right.Children.Add(level);
-        right.Children.Add(remove);
-        return Row(profile.DisplayName, profile.ExeName, 60, right, () =>
-        {
-            Select(profile.Id);
-            CloseSheet();
-        });
-    }
-
-    /// <summary>For the snapshot tool.</summary>
-    internal void RemoveForTest(string profileId) => _ = RemoveAsync(profileId);
-
-    private async Task RemoveAsync(string profileId)
-    {
-        // The next row moves up under the mouse at once. A double click must not remove that one too.
-        long now = Environment.TickCount64;
-        bool tooFast = now - _removedAt < 500;
-        _removedAt = now;
-        if (tooFast) return;
-        FlushLevel();
-        if (_state is not { } state) return;
-        int place = state.Profiles.ToList().FindIndex(p => p.Id == profileId);
-        if (place < 0) return;
-        var removed = state.Profiles[place];
-        if (!await SendAsync(l => l.SaveProfilesAsync(state.Profiles.RemoveAt(place)))) return;
-        if (_state.Profiles.IsEmpty) CloseSheet();
-        ShowMessage($"{removed.DisplayName} was removed.", "Undo", async () =>
-        {
-            FlushLevel();
-            if (_state is not { } current) return;
-            await SendAsync(l => l.SaveProfilesAsync(current.Profiles.Insert(Math.Min(place, current.Profiles.Length), removed)));
-        });
-    }
-
     // ---------------------------------------------------------------- settings
 
     private void FillSettings(AgentState state)
     {
         AutostartSwitch.IsChecked = state.Autostart;
-        LookSystem.IsChecked = Look.Choice == LookChoice.System;
-        LookLight.IsChecked = Look.Choice == LookChoice.Light;
-        LookDark.IsChecked = Look.Choice == LookChoice.Dark;
+        RainSwitch.IsChecked = WindowSettings.Rain;
         if (!_recording) HotkeyButton.Content = state.PauseHotkey?.Replace("+", " + ") ?? "None";
         VersionText.Text = $"Version {state.AgentVersion}";
 
@@ -239,17 +190,20 @@ internal sealed partial class MainWindow
             var right = new TextBlock { Text = display.Primary ? $"main display, {note}" : note, VerticalAlignment = VerticalAlignment.Center };
             right.SetResourceReference(TextBlock.ForegroundProperty, "Mute");
             var row = new DockPanel { Height = 36 };
-            DockPanel.SetDock(right, Dock.Right);
+            DockPanel.SetDock(right, System.Windows.Controls.Dock.Right);
             row.Children.Add(right);
             row.Children.Add(new TextBlock { Text = display.FriendlyName, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
             DisplayList.Children.Add(row);
         }
     }
 
-    private async void OnAutostart(object sender, RoutedEventArgs e) => await SendAsync(l => l.SetAutostartAsync(AutostartSwitch.IsChecked == true));
+    private async void OnAutostart(object sender, RoutedEventArgs e) => await _session.SendAsync(l => l.SetAutostartAsync(AutostartSwitch.IsChecked == true));
 
-    private void OnLook(object sender, RoutedEventArgs e) =>
-        Look.Set(sender == LookLight ? LookChoice.Light : sender == LookDark ? LookChoice.Dark : LookChoice.System);
+    private void OnRain(object sender, RoutedEventArgs e)
+    {
+        WindowSettings.SetRain(RainSwitch.IsChecked == true);
+        LetItRain();
+    }
 
     private void OnHotkey(object sender, RoutedEventArgs e)
     {
@@ -266,7 +220,7 @@ internal sealed partial class MainWindow
         StopRecording();
         if (key is Key.Escape or Key.Tab) return;
         string? hotkey = key is Key.Delete or Key.Back ? null : Describe(Keyboard.Modifiers, key);
-        await SendAsync(l => l.SetPauseHotkeyAsync(hotkey));
+        await _session.SendAsync(l => l.SetPauseHotkeyAsync(hotkey));
     }
 
     private void OnHotkeyLeft(object sender, KeyboardFocusChangedEventArgs e) => StopRecording();
@@ -297,7 +251,7 @@ internal sealed partial class MainWindow
     /// Fills a list again, but only if its content really changed. The agent reports often while a level moves, and a
     /// list that is rebuilt under the mouse or the keyboard focus is annoying.
     /// </summary>
-    private static void Fill(Panel list, string key, Action add)
+    internal static void Fill(Panel list, string key, Action add)
     {
         if (key.Equals(list.Tag)) return;
         int focused = -1;
@@ -321,42 +275,4 @@ internal sealed partial class MainWindow
         return hint;
     }
 
-    private static Button TextButton(string text, string style, Action? click)
-    {
-        var button = new Button { Content = text };
-        button.SetResourceReference(StyleProperty, style);
-        if (click is not null) button.Click += (_, _) => click();
-        return button;
-    }
-
-    /// <summary>Two lines of text, something on the right and a thin line below.</summary>
-    private static Border Row(string title, string detail, double height, FrameworkElement right, Action? open = null)
-    {
-        var small = new TextBlock { Text = detail };
-        small.SetResourceReference(StyleProperty, "Quiet");
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.Medium, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 0, 2) });
-        text.Children.Add(small);
-
-        FrameworkElement left = text;
-        if (open is not null)
-        {
-            var button = TextButton("", "PlainButton", open);
-            button.Content = text;
-            button.Height = height - 8;
-            button.Margin = new Thickness(-14, 0, 8, 0);
-            button.HorizontalContentAlignment = HorizontalAlignment.Left;
-            AutomationProperties.SetName(button, title);
-            left = button;
-        }
-
-        right.VerticalAlignment = VerticalAlignment.Center;
-        var content = new DockPanel();
-        DockPanel.SetDock(right, Dock.Right);
-        content.Children.Add(right);
-        content.Children.Add(left);
-        var row = new Border { Height = height, BorderThickness = new Thickness(0, 0, 0, 1), Child = content };
-        row.SetResourceReference(Border.BorderBrushProperty, "Line");
-        return row;
-    }
 }

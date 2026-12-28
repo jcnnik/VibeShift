@@ -11,7 +11,7 @@ internal static class PictureMath
     /// How much more colourful a level looks than an unchanged picture. An estimate by eye: NVIDIA does not document
     /// what the driver does with the level.
     /// </summary>
-    public static double Factor(int level) => 1 + (Math.Clamp(level, 50, 100) - 50) / 50.0 * 1.35;
+    public static double Factor(int level) => 1 + (Math.Clamp(level, 50, 100) - 50) / 50.0 * 1.25;
 
     /// <summary>
     /// The factor for a picture that should look like <paramref name="level"/> on a display that already shows
@@ -50,33 +50,58 @@ internal static class PictureMath
         });
     }
 
-    /// <summary>Colour of the mark for one level: almost grey at 50, full colour at 100.</summary>
-    public static (byte R, byte G, byte B) MarkColour(int level)
+    /// <summary>How far a tube of the scale rises, from 0 at 50 percent to 1 at 100 percent.</summary>
+    public static double Rise(int level) => Math.Pow((Math.Clamp(level, 50, 100) - 50) / 50.0, 1.25);
+
+    public static (byte R, byte G, byte B) Mix((byte R, byte G, byte B) from, (byte R, byte G, byte B) to, double share)
     {
-        ReadOnlySpan<double> hues = [250, 215, 165, 100, 65, 35, 8];
-        double t = (Math.Clamp(level, 50, 100) - 50) / 50.0;
-        double position = Math.Min(t * (hues.Length - 1), hues.Length - 1 - 1e-6);
-        int index = (int)position;
-        double hue = hues[index] + (hues[index + 1] - hues[index]) * (position - index);
-        return FromOklch(0.68 + 0.08 * Math.Sin(t * 3.4), 0.012 + 0.168 * t, hue);
+        return (Part(from.R, to.R), Part(from.G, to.G), Part(from.B, to.B));
+        byte Part(byte a, byte b) => (byte)Math.Round(a + (b - a) * share);
     }
 
-    internal static (byte R, byte G, byte B) FromOklch(double lightness, double chroma, double hue)
+    /// <summary>
+    /// The two colours that stand out most in an icon, turned into neon: bright and saturated. Null if the icon is
+    /// more or less grey.
+    /// </summary>
+    /// <param name="pixels">32 bits per pixel, blue first, alpha last and not premultiplied.</param>
+    public static ((byte R, byte G, byte B) Main, (byte R, byte G, byte B) Second)? Accents(ReadOnlySpan<byte> pixels)
     {
-        double angle = hue * Math.PI / 180, a = chroma * Math.Cos(angle), b = chroma * Math.Sin(angle);
-        double l = Cube(lightness + 0.3963377774 * a + 0.2158037573 * b);
-        double m = Cube(lightness - 0.1055613458 * a - 0.0638541728 * b);
-        double s = Cube(lightness - 0.0894841775 * a - 1.2914855480 * b);
-        return (Encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-                Encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-                Encode(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s));
-
-        static double Cube(double x) => x * x * x;
-        static byte Encode(double x)
+        const int bins = 24;
+        Span<double> weights = stackalloc double[bins];
+        double visible = 0, total = 0;
+        for (int i = 0; i + 3 < pixels.Length; i += 4)
         {
-            x = Math.Clamp(x, 0, 1);
-            x = x <= 0.0031308 ? 12.92 * x : 1.055 * Math.Pow(x, 1 / 2.4) - 0.055;
-            return (byte)Math.Round(x * 255);
+            double b = pixels[i] / 255.0, g = pixels[i + 1] / 255.0, r = pixels[i + 2] / 255.0, alpha = pixels[i + 3] / 255.0;
+            double high = Math.Max(r, Math.Max(g, b)), chroma = high - Math.Min(r, Math.Min(g, b));
+            visible += alpha;
+            if (chroma < 0.15) continue;
+            double hue = high == r ? (g - b) / chroma : high == g ? 2 + (b - r) / chroma : 4 + (r - g) / chroma;
+            weights[(int)((hue + 6) % 6 / 6 * bins) % bins] += chroma * alpha;
+            total += chroma * alpha;
+        }
+        if (total == 0 || total < visible * 0.04) return null;
+
+        int main = 0, second = -1;
+        for (int i = 1; i < bins; i++)
+        {
+            if (weights[i] > weights[main]) main = i;
+        }
+        for (int i = 0; i < bins; i++)
+        {
+            int apart = Math.Min((i - main + bins) % bins, (main - i + bins) % bins);
+            if (apart >= 3 && weights[i] > total * 0.08 && (second < 0 || weights[i] > weights[second])) second = i;
+        }
+        // An icon with one colour gets a neighbour of it as the second one.
+        return (Neon(main), Neon(second < 0 ? (main + bins - 4) % bins : second));
+
+        static (byte, byte, byte) Neon(int bin)
+        {
+            return (Channel(0), Channel(8), Channel(4));
+            byte Channel(int offset) // From HSL with 100 percent saturation and 64 percent lightness.
+            {
+                double k = (offset + (bin + 0.5) / bins * 12) % 12;
+                return (byte)Math.Round(255 * (0.64 - 0.36 * Math.Max(-1, Math.Min(Math.Min(k - 3, 9 - k), 1))));
+            }
         }
     }
 }

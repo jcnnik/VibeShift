@@ -6,8 +6,10 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using System.Windows.Navigation;
 using System.Windows.Shell;
 using System.Windows.Threading;
@@ -21,37 +23,34 @@ namespace VibranceGui.App;
 /// </summary>
 internal sealed partial class MainWindow : Window
 {
-    private const int VisibleTabs = 5;
     private const int PreviewSeconds = 3;
 
-    private readonly DispatcherTimer _editing, _previewing;
-    private IAgentLink? _link;
-    private AgentState? _state;
-
-    /// <summary>Profile on display, or null for the desktop.</summary>
-    private string? _selected;
-
-    /// <summary>What the user just set. Counts more than the agent's state until the changes have settled.</summary>
-    private int? _edited;
-    private int? _unsent;
-    private bool _sending;
+    private readonly Session _session;
+    private readonly DispatcherTimer _previewing, _undoing;
+    private readonly Dictionary<string, TextBlock> _tileLevels = [];
+    private HashSet<string> _runningNames = [];
     private string? _dismissed;
     private Action? _messageAction;
 
     public MainWindow()
     {
         InitializeComponent();
-        _editing = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-        _editing.Tick += (_, _) => EndEditing();
+        _session = new Session(() => Scale.IsDragging) { BeforeLevel = PreviewAgainAsync };
+        _session.Changed += Refresh;
+        _session.LevelChanged += RefreshLevel;
+        _session.ShowRequested += ComeToFront;
+        _session.Refused += text => ShowMessage(text);
+        _session.Disconnected += OnDisconnected;
+
         _previewing = new DispatcherTimer { Interval = TimeSpan.FromSeconds(PreviewSeconds) };
         _previewing.Tick += (_, _) => EndPreview();
+        _undoing = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+        _undoing.Tick += (_, _) => HideMessage();
         SourceInitialized += OnSourceInitialized;
-        Loaded += (_, _) => RefreshLevel(); // Only now it is known which display the window is on.
+        Loaded += OnLoaded;
         PreviewKeyDown += OnWindowKey;
-        Closed += (_, _) => _link?.Dispose();
+        Closed += (_, _) => _session.Dispose();
     }
-
-    private Profile? Selected => _state?.Profiles.FirstOrDefault(p => p.Id == _selected);
 
     // ---------------------------------------------------------------- connection
 
@@ -61,10 +60,8 @@ internal sealed partial class MainWindow : Window
         AgentClient? client = null;
         try
         {
-            Show(ConnectingText, _state is null);
-            // Otherwise the agent would still count this window and call it the other one.
-            _link?.Dispose();
-            _link = null;
+            Show(ConnectingText, _session.State is null);
+            _session.Detach();
             _ = AllowSetForegroundWindow(-1); // The other window is in the background and could only blink.
             client = await AgentClient.ConnectAsync(PipeAgentLink.StartAgent);
             if (await client.ShowOtherWindowAsync())
@@ -97,15 +94,15 @@ internal sealed partial class MainWindow : Window
 
     internal void Attach(IAgentLink link, AgentState state)
     {
-        _link?.Dispose();
-        _link = link;
-        link.StateChanged += Accept;
-        link.ShowRequested += ComeToFront;
-        link.Disconnected += OnDisconnected;
         HideMessage();
-        _selected = state.ActiveProfileId ?? (state.Profiles.IsEmpty ? null : state.Profiles[0].Id);
-        Accept(state);
+        LookForRunning();
+        _session.Attach(link, state, FirstChoice(state, _runningNames));
+        Number.Flicker();
     }
+
+    /// <summary>The game that is played, or one that runs, or the first one.</summary>
+    internal static string? FirstChoice(AgentState state, HashSet<string> running) =>
+        state.ActiveProfileId ?? (state.Profiles.FirstOrDefault(p => running.Contains(p.ExeName)) ?? state.Profiles.FirstOrDefault())?.Id;
 
     private void OnDisconnected(bool planned)
     {
@@ -113,53 +110,23 @@ internal sealed partial class MainWindow : Window
         else ShowMessage("The background part of vibranceGUI has stopped.", "Start again", Reconnect);
     }
 
-    private void Accept(AgentState state)
-    {
-        _state = state;
-        Refresh();
-    }
-
-    /// <summary>Sends one change. Problems end up in the message bar, never in an exception.</summary>
-    private async Task<bool> SendAsync(Func<IAgentLink, Task<AgentState>> change)
-    {
-        if (_link is not { } link)
-        {
-            OnDisconnected(planned: false);
-            return false;
-        }
-        try
-        {
-            Accept(await change(link));
-            return true;
-        }
-        catch (AgentException ex)
-        {
-            Refresh();
-            ShowMessage(ex.Message);
-        }
-        catch (IOException)
-        {
-            // Said here as well: an agent that hangs does not close the connection.
-            if (_link == link) OnDisconnected(planned: false);
-        }
-        return false;
-    }
-
     // ---------------------------------------------------------------- what is visible
 
     private void Refresh()
     {
-        if (_state is not { } state) return;
+        if (_session.State is not { } state) return;
         ConnectingText.Visibility = Visibility.Collapsed;
-        if (_selected is not null && Selected is null) _selected = state.Profiles.IsEmpty ? null : state.Profiles[0].Id;
 
         bool empty = state.Profiles.IsEmpty;
         Show(LevelPanel, !empty);
         Show(EmptyPanel, empty);
         Show(PauseButton, !empty);
-        PauseButton.Content = state.Paused ? "Resume" : "Pause";
+        string pause = state.Paused ? "Resume" : "Pause";
+        PauseButton.ToolTip = pause;
+        AutomationProperties.SetName(PauseButton, pause);
+        Symbols.ShowPause(PauseSymbol, state.Paused);
         if (empty) FillSuggestions();
-        else FillTabs(state);
+        else FillTiles(state);
 
         RefreshLevel();
         RefreshSheet();
@@ -169,151 +136,192 @@ internal sealed partial class MainWindow : Window
     /// <summary>The number, the scale and the picture. Runs on every step of the slider.</summary>
     private void RefreshLevel()
     {
-        if (_state is not { } state) return;
-        var profile = Selected;
-        bool desktopUntouched = profile is null && state.DesktopLevel is null && _edited is null;
-        int level = _edited ?? profile?.Level ?? state.DesktopLevel ?? Level.Min;
+        if (_session.State is not { } state) return;
+        var profile = _session.Selected;
+        int level = _session.Level;
+        bool empty = state.Profiles.IsEmpty, untouched = _session.DesktopUntouched, previewing = _previewing.IsEnabled;
+        bool lit = !state.Paused && !untouched;
+        double strength = (level - 50) / 50.0;
+        var look = GameLook.Of(profile);
+        string name = profile?.DisplayName ?? "Desktop";
+        Resources["Accent"] = Drawing.Brush(look.Main);
 
-        Show(LevelNumber, !desktopUntouched);
-        Show(LevelUnchanged, desktopUntouched);
-        LevelText.Text = level.ToString();
+        GameName.Text = name;
+        GameNote.Text = previewing ? "On your display now"
+            : state.Paused ? "Paused"
+            : profile is null ? "When no game is in front"
+            : IsRunning(profile) ? "Running now" : "";
+        Show(Number, !untouched);
+        Show(Unchanged, untouched);
+        Number.Show(level, look.Main, strength, lit);
         if (!Scale.IsDragging) Scale.Value = level;
-        Scale.IsEnabled = !desktopUntouched;
+        Scale.Show(look.Main, look.Second, lit);
         AutomationProperties.SetName(Scale, $"Vibrance for {profile?.DisplayName ?? "the desktop"}");
+        if (_tileLevels.TryGetValue(profile?.Id ?? "", out var tile)) tile.Text = untouched ? "" : level.ToString();
 
-        Show(OnlyGameDisplay, profile is not null);
         Show(KeepDesktop, profile is null);
-        OnlyGameDisplay.IsChecked = profile?.OnlyGameDisplay;
+        Show(OnlyGameDisplay, profile is not null);
+        Show(RemoveButton, profile is not null);
+        Show(TryButton, !untouched && CurrentDisplay() is null or { SupportsVibrance: true });
         KeepDesktop.IsChecked = state.DesktopLevel is null;
-
-        bool previewing = _previewing.IsEnabled;
-        TryButton.Content = previewing ? $"Showing for {PreviewSeconds} seconds" : "Try it on this display";
-        TryButton.IsEnabled = !desktopUntouched && CurrentDisplay() is null or { SupportsVibrance: true };
+        OnlyGameDisplay.IsChecked = profile?.OnlyGameDisplay;
 
         // The display already shows this window with its own level. The picture only adds what is missing.
-        bool comparing = profile is not null;
         int shownAt = CurrentDisplay() is { SupportsVibrance: true } display ? display.Level : state.DesktopLevel ?? Level.Min;
-        double factor = previewing || !comparing || state.Paused ? 1 : PictureMath.Relative(level, shownAt);
-        Picture.Show(comparing, factor);
-        Show(LeftCaption, comparing);
-        Show(RightCaption, comparing);
-        LeftCaption.Text = previewing ? "On your display now" : state.DesktopLevel is int desktop ? $"Desktop {desktop}%" : "Desktop";
-        RightCaption.Text = state.Paused ? "Paused" : $"{profile?.DisplayName} {level}%";
+        bool comparing = profile is not null && !state.Paused && !previewing;
+        double factor = empty ? 0.25 : comparing ? PictureMath.Relative(level, shownAt) : 1;
+        // Follows the slider at once, but everything else comes and goes like a light.
+        if (Scale.IsDragging || !IsLoaded) Street.Glide(StreetPicture.RightFactorProperty, factor, 0);
+        else Street.Glide(StreetPicture.RightFactorProperty, factor);
+        Show(Line, comparing);
+        Street.Split = comparing ? Line.Position : null;
+        Line.Show(look.Main, "Desktop", name);
+        Dim.Glide(OpacityProperty, state.Paused ? 0.42 : empty ? 0.55 : 0);
+        Floor.Fill = new RadialGradientBrush(look.Main, Color.FromArgb(0, look.Main.R, look.Main.G, look.Main.B)).Frozen();
+        Floor.Glide(OpacityProperty, empty || !lit ? 0 : 0.10 + strength * 0.24);
     }
 
-    private void FillTabs(AgentState state)
-    {
-        // The selected game stays visible: it takes the last place if it would not fit.
-        var shown = state.Profiles.Take(VisibleTabs - 1).ToList();
-        if (Selected is { } selected && !shown.Contains(selected)) shown[^1] = selected;
-        int hidden = state.Profiles.Length - shown.Count;
+    private bool IsRunning(Profile profile) => profile.Id == _session.State?.ActiveProfileId || _runningNames.Contains(profile.ExeName);
 
-        Fill(Tabs, $"{_selected}|{state.ActiveProfileId}|{hidden}|{string.Join('|', shown.Select(p => p.Id + p.DisplayName))}", () =>
+    /// <summary>While this window is in front, no game has focus. So the list of programs says what is running.</summary>
+    private void LookForRunning()
+    {
+        _running = Running();
+        _runningNames = _running.Select(p => p.ExeName).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private void FillTiles(AgentState state)
+    {
+        string key = $"{_session.SelectedId}|{state.Paused}|{string.Join('|', state.Profiles.Select(p => $"{p.Id}{p.DisplayName}{p.ExePath}{IsRunning(p)}"))}";
+        Fill(Tiles, key, () =>
         {
-            Tabs.Children.Add(Tab("Desktop", false, _selected is null, () => Select(null)));
-            foreach (var profile in shown)
-                Tabs.Children.Add(Tab(profile.DisplayName, profile.Id == state.ActiveProfileId, profile.Id == _selected, () => Select(profile.Id)));
-            var more = TextButton(hidden > 0 ? $"{hidden} more" : "Edit list", "PlainButton", () => OpenSheet(GamesSheet));
-            more.SetResourceReference(ForegroundProperty, "Mute");
-            Tabs.Children.Add(more);
+            _tileLevels.Clear();
+            Tiles.Children.Add(Tile(null));
+            foreach (var profile in state.Profiles) Tiles.Children.Add(Tile(profile));
+            // Fades out where it goes on.
+            Dock.OpacityMask = state.Profiles.Length < 6 ? null
+                : new LinearGradientBrush([new(Colors.Black, 0.9), new(Colors.Transparent, 1)], new Point(0, 0), new Point(1, 0)).Frozen();
+            int selected = _session.SelectedId is null ? 0 : 1 + state.Profiles.ToList().FindIndex(p => p.Id == _session.SelectedId);
+            Dispatcher.BeginInvoke(() => ScrollTo(selected), DispatcherPriority.Loaded);
         });
+        foreach (var profile in state.Profiles) _tileLevels[profile.Id].Text = profile.Level.ToString();
+        _tileLevels[""].Text = state.DesktopLevel?.ToString() ?? "";
     }
 
-    private static Button Tab(string name, bool playing, bool selected, Action choose)
+    private Button Tile(Profile? profile)
     {
-        var content = new StackPanel { Orientation = Orientation.Horizontal };
-        content.Children.Add(new TextBlock { Text = name, MaxWidth = 110, TextTrimming = TextTrimming.CharacterEllipsis });
-        if (playing)
+        var look = GameLook.Of(profile);
+        string name = profile?.DisplayName ?? "Desktop";
+        bool selected = profile?.Id == _session.SelectedId, live = profile is not null && IsRunning(profile), lit = _session.State?.Paused != true;
+
+        var level = new TextBlock { FontSize = 25, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        level.SetResourceReference(TextBlock.FontFamilyProperty, "NeonFont");
+        _tileLevels[profile?.Id ?? ""] = level;
+        var badge = look.Badge(32, live && lit);
+        badge.HorizontalAlignment = HorizontalAlignment.Left;
+        var top = new Grid { Height = 32 };
+        top.Children.Add(badge);
+        top.Children.Add(level);
+        var content = new StackPanel { Margin = new Thickness(13, 11, 13, 0) };
+        content.Children.Add(top);
+        content.Children.Add(new TextBlock { Text = name, FontSize = 13, FontWeight = FontWeights.Medium, Margin = new Thickness(0, 9, 0, 0), TextTrimming = TextTrimming.CharacterEllipsis });
+
+        var face = new Border { CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1), Child = content };
+        var layers = new Grid();
+        if (selected)
         {
-            var note = new TextBlock { Text = "playing", FontSize = 13, FontWeight = FontWeights.Normal, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            note.SetResourceReference(TextBlock.ForegroundProperty, selected ? "OnInkMute" : "Mute");
-            content.Children.Add(note);
+            if (lit) layers.Children.Add(new Border { CornerRadius = new CornerRadius(14), Background = Drawing.Brush(look.Main), Opacity = 0.45, Effect = Drawing.Blur(26) });
+            var ground = Color.FromRgb(0x11, 0x0e, 0x22);
+            var tint = PictureMath.Mix((ground.R, ground.G, ground.B), (look.Main.R, look.Main.G, look.Main.B), 0.3);
+            face.Background = Drawing.Slanted(Color.FromRgb(tint.R, tint.G, tint.B), ground);
+            face.BorderBrush = Drawing.Brush(look.Main);
         }
-        var button = new Button { Content = content, Margin = new Thickness(0, 0, 4, 0) };
-        button.SetResourceReference(StyleProperty, selected ? "InkButton" : "PlainButton");
-        AutomationProperties.SetName(button, playing ? $"{name}, playing" : name);
+        else
+        {
+            face.SetResourceReference(Border.BackgroundProperty, "Glass");
+            face.SetResourceReference(Border.BorderBrushProperty, "Line");
+        }
+        layers.Children.Add(face);
+
+        var button = new Button { Content = layers, Width = 134, Margin = new Thickness(0, 0, 10, 0) };
+        button.SetResourceReference(StyleProperty, "Tile");
+        AutomationProperties.SetName(button, live ? $"{name}, running" : name);
         AutomationProperties.SetItemStatus(button, selected ? "selected" : "");
-        button.Click += (_, _) => choose();
+        button.Click += (_, _) => Select(profile?.Id);
         return button;
+    }
+
+    private void ScrollTo(int tile)
+    {
+        const double width = 144;
+        double left = tile * width, right = left + width + 40;
+        if (left < Dock.HorizontalOffset) Dock.ScrollToHorizontalOffset(left);
+        else if (right > Dock.HorizontalOffset + Dock.ViewportWidth) Dock.ScrollToHorizontalOffset(right - Dock.ViewportWidth);
+    }
+
+    private void OnDockWheel(object sender, MouseWheelEventArgs e)
+    {
+        Dock.ScrollToHorizontalOffset(Dock.HorizontalOffset - e.Delta);
+        e.Handled = true;
     }
 
     private void Select(string? profileId)
     {
-        if (_selected == profileId) return;
-        FlushLevel();
-        _selected = profileId;
-        Refresh();
+        EndPreview();
+        if (_session.Select(profileId)) Number.Flicker();
     }
 
-    // ---------------------------------------------------------------- the level
-
-    private async void OnLevelMoved(int level)
+    private void OnLineMoved(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        _edited = _unsent = level;
-        Restart(_editing);
-        RefreshLevel();
-        await SendLevelsAsync();
+        if (Street?.Split is not null) Street.Split = Line.Position;
     }
 
-    /// <summary>
-    /// Sends the newest level. While one is on its way, the ones in between are dropped, so a fast drag cannot queue
-    /// up work.
-    /// </summary>
-    private async Task SendLevelsAsync()
+    /// <summary>The picture gives way a little to the mouse, which makes it look deep.</summary>
+    private void OnTilt(object sender, MouseEventArgs e)
     {
-        if (_sending) return;
-        _sending = true;
-        try
-        {
-            while (_unsent is int level && _link is { } link)
-            {
-                _unsent = null;
-                string? profile = _selected;
-                if (_previewing.IsEnabled && await SendAsync(l => l.PreviewAsync(level, PreviewSeconds, CurrentDisplay()?.Id))) Restart(_previewing);
-                if (!await SendAsync(l => profile is null ? l.SetDesktopLevelAsync(level) : l.SetProfileLevelAsync(profile, level))) break;
-            }
-        }
-        finally
-        {
-            _sending = false;
-        }
+        if (!Drawing.MayMove || Line.IsMouseCaptured || Scale.IsDragging) return;
+        var at = e.GetPosition(Root);
+        Street.Shift = new Vector((at.X / Root.Width - 0.5) * -14, (at.Y / Root.Height - 0.5) * -9);
     }
 
-    private void EndEditing()
+    // ---------------------------------------------------------------- what the user does
+
+    private async void OnLevelMoved(int level) => await _session.SetLevelAsync(level);
+
+    private async void OnPause(object sender, RoutedEventArgs e)
     {
-        if (Scale.IsDragging || _sending) return; // Ticks again.
-        _editing.Stop();
-        _edited = null;
-        RefreshLevel();
+        if (await _session.SendAsync(l => l.SetPausedAsync(_session.State?.Paused != true))) Number.Flicker();
     }
 
-    /// <summary>
-    /// Before something else gets selected or the list is saved: the last level still belongs to the old selection, and
-    /// the list must contain it even if the agent has not answered yet.
-    /// </summary>
-    private void FlushLevel()
+    private void OnMenu(object sender, RoutedEventArgs e)
     {
-        if (_edited is int edited && _state is { } state)
-        {
-            _state = Selected is { } current
-                ? state with { Profiles = state.Profiles.Replace(current, current with { Level = edited }) }
-                : state with { DesktopLevel = edited };
-        }
-        if (_unsent is int level && _link is not null)
-        {
-            string? profile = _selected;
-            _ = SendAsync(l => profile is null ? l.SetDesktopLevelAsync(level) : l.SetProfileLevelAsync(profile, level));
-        }
-        _unsent = _edited = null;
-        _editing.Stop();
+        Show(MenuLayer, true);
+        var first = _session.Selected is null ? KeepDesktop : OnlyGameDisplay;
+        Dispatcher.BeginInvoke(() => first.Focus(), DispatcherPriority.Input);
+    }
+
+    private void OnMenuOutside(object sender, MouseButtonEventArgs e) => CloseMenu();
+
+    private void CloseMenu()
+    {
+        if (MenuLayer.Visibility != Visibility.Visible) return;
+        Show(MenuLayer, false);
+        MenuButton.Focus();
     }
 
     private async void OnTry(object sender, RoutedEventArgs e)
     {
-        int level = _edited ?? Selected?.Level ?? _state?.DesktopLevel ?? Level.Min;
-        if (!await SendAsync(l => l.PreviewAsync(level, PreviewSeconds, CurrentDisplay()?.Id))) return;
+        CloseMenu();
+        int level = _session.Level;
+        if (!await _session.SendAsync(l => l.PreviewAsync(level, PreviewSeconds, CurrentDisplay()?.Id))) return;
         Restart(_previewing);
         RefreshLevel();
+    }
+
+    /// <summary>The slider moves during a preview: the display follows it.</summary>
+    private async Task PreviewAgainAsync(int level)
+    {
+        if (_previewing.IsEnabled && await _session.SendAsync(l => l.PreviewAsync(level, PreviewSeconds, CurrentDisplay()?.Id))) Restart(_previewing);
     }
 
     private void EndPreview()
@@ -322,21 +330,35 @@ internal sealed partial class MainWindow : Window
         RefreshLevel();
     }
 
-    private async void OnPause(object sender, RoutedEventArgs e) => await SendAsync(l => l.SetPausedAsync(_state?.Paused != true));
-
     private async void OnOnlyGameDisplay(object sender, RoutedEventArgs e)
     {
-        FlushLevel();
-        if (Selected is not { } profile || _state is not { } state) return;
-        var changed = profile with { OnlyGameDisplay = OnlyGameDisplay.IsChecked == true };
-        await SendAsync(l => l.SaveProfilesAsync(state.Profiles.Replace(profile, changed)));
+        bool only = OnlyGameDisplay.IsChecked == true;
+        _session.Flush();
+        if (_session.Selected is not { } profile || _session.State is not { } state) return;
+        await _session.SendAsync(l => l.SaveProfilesAsync(state.Profiles.Replace(profile, profile with { OnlyGameDisplay = only })));
     }
 
     private async void OnKeepDesktop(object sender, RoutedEventArgs e)
     {
-        FlushLevel();
         int? level = KeepDesktop.IsChecked == true ? null : Level.Min;
-        await SendAsync(l => l.SetDesktopLevelAsync(level));
+        _session.Flush();
+        await _session.SendAsync(l => l.SetDesktopLevelAsync(level));
+    }
+
+    private async void OnRemove(object sender, RoutedEventArgs e)
+    {
+        CloseMenu();
+        _session.Flush();
+        if (_session.Selected is not { } removed || _session.State is not { } state) return;
+        int place = state.Profiles.IndexOf(removed);
+        if (!await _session.SendAsync(l => l.SaveProfilesAsync(state.Profiles.RemoveAt(place)))) return;
+        ShowMessage($"{removed.DisplayName} removed", "Undo", async () =>
+        {
+            _session.Flush();
+            if (_session.State is not { } current) return;
+            if (await _session.SendAsync(l => l.SaveProfilesAsync(current.Profiles.Insert(Math.Min(place, current.Profiles.Length), removed)))) Select(removed.Id);
+        });
+        Restart(_undoing);
     }
 
     // ---------------------------------------------------------------- messages
@@ -347,12 +369,14 @@ internal sealed partial class MainWindow : Window
         bool visible = MessageBar.Visibility == Visibility.Visible, fromState = MessageBar.Tag is "state";
         if (text is null && visible && fromState) HideMessage();
         if (text is null || text == _dismissed || (visible && !fromState)) return;
+        if (visible && MessageText.Text == text) return;
         ShowMessage(text);
         MessageBar.Tag = "state";
     }
 
     private void ShowMessage(string text, string? action = null, Action? run = null)
     {
+        _undoing.Stop();
         MessageText.Text = text;
         _messageAction = run;
         MessageAction.Content = action;
@@ -365,6 +389,7 @@ internal sealed partial class MainWindow : Window
 
     private void HideMessage()
     {
+        _undoing.Stop();
         _messageAction = null;
         MessageBar.Tag = null;
         Show(MessageBar, false);
@@ -385,12 +410,37 @@ internal sealed partial class MainWindow : Window
 
     // ---------------------------------------------------------------- the window itself
 
+    private void OnLoaded(object sender, RoutedEventArgs e)
+    {
+        RefreshLevel(); // Only now it is known which display the window is on.
+        LetItRain();
+        if (!Drawing.MayMove) return;
+        var power = new DoubleAnimationUsingKeyFrames { Duration = TimeSpan.FromMilliseconds(1100), FillBehavior = FillBehavior.Stop };
+        foreach (var (opacity, percent) in new[] { (0.92, 0), (0.35, 9), (0.85, 13), (0.2, 24), (0.6, 29), (0, 48) })
+            power.KeyFrames.Add(new LinearDoubleKeyFrame(opacity, KeyTime.FromPercent(percent / 100.0)));
+        Darkness.BeginAnimation(OpacityProperty, power);
+    }
+
+    /// <summary>Only while somebody can see it.</summary>
+    private void LetItRain()
+    {
+        Show(Drops, WindowSettings.Rain && Drawing.MayMove);
+        Drops.Falling = WindowSettings.Rain && IsActive && WindowState != WindowState.Minimized;
+    }
+
     protected override void OnActivated(EventArgs e)
     {
         base.OnActivated(e);
-        if (_state is not { Profiles.IsEmpty: true }) return;
-        _suggested = false; // The user may have started the game in the meantime.
+        LetItRain();
+        if (_session.State is null) return;
+        LookForRunning(); // The user may have started the game in the meantime.
         Refresh();
+    }
+
+    protected override void OnDeactivated(EventArgs e)
+    {
+        base.OnDeactivated(e);
+        LetItRain();
     }
 
     private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();
@@ -399,16 +449,20 @@ internal sealed partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        FlushLevel();
+        _session.Flush();
         base.OnClosing(e);
     }
 
     protected override void OnLocationChanged(EventArgs e)
     {
         base.OnLocationChanged(e);
-        // On another monitor, the picture and the button may have to change.
-        if (_state is not null) RefreshLevel();
+        // On another monitor, the picture may have to change.
+        if (CurrentDisplay()?.Id is var id && id == _lastDisplay) return;
+        _lastDisplay = id;
+        RefreshLevel();
     }
+
+    private string? _lastDisplay;
 
     private void ComeToFront()
     {
@@ -425,31 +479,22 @@ internal sealed partial class MainWindow : Window
 
     private async void OnQuit(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            if (_link is { } link) await link.QuitAsync();
-        }
-        catch (Exception ex) when (ex is IOException or AgentException)
-        {
-            // It is gone already, which is what the user wanted.
-        }
+        await _session.QuitAgentAsync();
         Close();
     }
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        var source = (HwndSource)PresentationSource.FromVisual(this)!;
-        source.AddHook(OnWindowMessage);
+        nint window = new WindowInteropHelper(this).Handle;
         int round = 2; // DWMWCP_ROUND. Fails without harm before Windows 11.
-        _ = DwmSetWindowAttribute(source.Handle, 33, ref round, sizeof(int));
-
-        FitToMonitor(source.Handle);
+        _ = DwmSetWindowAttribute(window, 33, ref round, sizeof(int));
+        FitToMonitor(window);
     }
 
     /// <summary>Small screens with a large scale, such as 1366 x 768: shrinks instead of cutting off.</summary>
     private void FitToMonitor(nint window)
     {
-        if (MonitorOf(window) is not { } monitor) return;
+        if (MonitorInfo.OfWindow(window) is not { } monitor) return;
         var dpi = VisualTreeHelper.GetDpi(this);
         double workWidth = (monitor.WorkRight - monitor.WorkLeft) / dpi.DpiScaleX, workHeight = (monitor.WorkBottom - monitor.WorkTop) / dpi.DpiScaleY;
         double fit = Math.Min(workHeight / Height, workWidth / Width);
@@ -462,25 +507,12 @@ internal sealed partial class MainWindow : Window
         Top = monitor.WorkTop / dpi.DpiScaleY + (workHeight - Height) / 2;
     }
 
-    private nint OnWindowMessage(nint window, int message, nint wParam, nint lParam, ref bool handled)
-    {
-        const int settingChange = 0x001A;
-        if (message == settingChange && lParam != 0 && Marshal.PtrToStringUni(lParam) == "ImmersiveColorSet") Look.OnWindowsChanged();
-        return 0;
-    }
-
     /// <summary>The display this window is on, or null if the agent does not know it.</summary>
     private DisplayState? CurrentDisplay()
     {
         nint window = new WindowInteropHelper(this).Handle;
-        if (window == 0 || _state is not { } state) return null;
-        return MonitorOf(window) is { } monitor ? state.Displays.FirstOrDefault(d => d.DeviceName == monitor.DeviceName) : null;
-    }
-
-    private static MonitorInfo? MonitorOf(nint window)
-    {
-        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>(), DeviceName = "" };
-        return GetMonitorInfo(MonitorFromWindow(window, 2), ref info) ? info : null;
+        if (window == 0 || _session.State is not { } state) return null;
+        return MonitorInfo.OfWindow(window) is { } monitor ? state.Displays.FirstOrDefault(d => d.DeviceName == monitor.DeviceName) : null;
     }
 
     private static void Show(UIElement element, bool visible) => element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
@@ -490,24 +522,6 @@ internal sealed partial class MainWindow : Window
         timer.Stop();
         timer.Start();
     }
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct MonitorInfo
-    {
-        public int Size;
-        public int Left, Top, Right, Bottom;
-        public int WorkLeft, WorkTop, WorkRight, WorkBottom;
-        public uint Flags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
-        public string DeviceName;
-    }
-
-    [DllImport("user32.dll")]
-    private static extern nint MonitorFromWindow(nint window, uint flags);
-
-    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
 
     [DllImport("user32.dll")]
     private static extern int AllowSetForegroundWindow(int processId);

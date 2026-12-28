@@ -1,0 +1,15 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <SolidColorBrush x:Key="Night" Color="#07060F" />
+    <SolidColorBrush x:Key="Panel" Color="#110E22" />
+    <SolidColorBrush x:Key="Ink" Color="#F5F3FF" />
+    <SolidColorBrush x:Key="Mute" Color="#B3AFCF" />
+    <SolidColorBrush x:Key="OnInk" Color="#0C0A1A" />
+    <SolidColorBrush x:Key="Glass" Color="#B8110E22" />
+    <SolidColorBrush x:Key="Pill" Color="#D8181430" />
+    <SolidColorBrush x:Key="PillHover" Color="#E0463E6E" />
+    <SolidColorBrush x:Key="Line" Color="#1FFFFFFF" />
+    <SolidColorBrush x:Key="Hover" Color="#1AFFFFFF" />
+    <SolidColorBrush x:Key="Off" Color="#33FFFFFF" />
+    <!-- Replaced in each window by the colour of the selected game. -->
+    <SolidColorBrush x:Key="Accent" Color="#9DB8FF" />
+</ResourceDictionary>

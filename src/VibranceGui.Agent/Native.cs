@@ -203,4 +203,13 @@ internal static unsafe partial class Native
 
     [LibraryImport("kernel32.dll")]
     public static partial int CloseHandle(nint handle);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial uint WaitForSingleObject(nint handle, uint milliseconds);
+
+    [LibraryImport("kernel32.dll")]
+    public static partial int GetProcessTimes(nint process, long* created, long* ended, long* kernel, long* user);
+
+    [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    public static partial nint FindWindowW(nint className, string title);
 }

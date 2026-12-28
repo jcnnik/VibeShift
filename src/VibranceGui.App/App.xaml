@@ -5,8 +5,7 @@
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
-                <!-- The first one is exchanged when the look changes, see Look.cs. -->
-                <ResourceDictionary Source="/vibranceGUI;component/Look/Light.xaml" />
+                <ResourceDictionary Source="/vibranceGUI;component/Look/Colours.xaml" />
                 <ResourceDictionary Source="/vibranceGUI;component/Look/Styles.xaml" />
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>

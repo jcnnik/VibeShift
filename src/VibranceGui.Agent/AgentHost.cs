@@ -15,6 +15,7 @@ namespace VibranceGui.Agent;
 internal sealed unsafe class AgentHost : IHotkey
 {
     private const string WindowExe = "vibranceGUI.exe";
+    private const string CardTitle = "vibranceGUI card";
     private const nuint TimerId = 1;
     private const nuint IconTimerId = 2;
 
@@ -34,6 +35,7 @@ internal sealed unsafe class AgentHost : IHotkey
     private bool _stopped;
     private bool _quit;
     private int _warning;
+    private nint _card;
 
     public AgentHost(Options options, IDisplayBackend backend, string version, Action<string> log)
     {
@@ -191,7 +193,7 @@ internal sealed unsafe class AgentHost : IHotkey
         {
             case Native.NinSelect:
             case Native.NinKeySelect:
-                OpenWindow();
+                ToggleCard(x, y);
                 break;
             case Native.WmContextMenu:
                 ShowMenu(x, y);
@@ -251,21 +253,52 @@ internal sealed unsafe class AgentHost : IHotkey
         Native.AllowSetForegroundWindow(Native.AnyProcess);
         if (_core.ShowWindow()) return;
 
+        if (StartWindowExe("") is var process and not 0) Native.CloseHandle(process);
+    }
+
+    /// <summary>
+    /// The card belongs to the program of the window, so this process needs no memory for it. It closes itself as soon as
+    /// it loses the focus, which happens with the very click that is meant to close it. So this click must not open it
+    /// again.
+    /// </summary>
+    private void ToggleCard(int x, int y)
+    {
+        if (_card != 0)
+        {
+            if (Native.WaitForSingleObject(_card, 0) != 0)
+            {
+                // Usually it is closing already. This is for a card that never got the focus.
+                if (Native.FindWindowW(0, CardTitle) is var window and not 0) Native.PostMessageW(window, Native.WmClose, 0, 0);
+                return;
+            }
+            long created, ended, kernel, user;
+            bool justClosed = Native.GetProcessTimes(_card, &created, &ended, &kernel, &user) != 0 && DateTime.UtcNow - DateTime.FromFileTimeUtc(ended) < TimeSpan.FromMilliseconds(300);
+            Native.CloseHandle(_card);
+            _card = 0;
+            if (justClosed) return;
+        }
+        Native.AllowSetForegroundWindow(Native.AnyProcess);
+        _card = StartWindowExe($" --card {x} {y}");
+    }
+
+    /// <returns>A handle to the new process, or 0 if it could not be started.</returns>
+    private nint StartWindowExe(string arguments)
+    {
         string path = Path.Combine(AppContext.BaseDirectory, WindowExe);
         Native.StartupInfo startup = default;
         startup.Size = (uint)sizeof(Native.StartupInfo);
         Native.ProcessInformation process;
-        fixed (char* commandLine = $"\"{path}\"")
+        fixed (char* commandLine = $"\"{path}\"{arguments}")
         {
             if (File.Exists(path) && Native.CreateProcessW(path, commandLine, 0, 0, 0, 0, 0, AppContext.BaseDirectory, &startup, &process) != 0)
             {
                 Native.CloseHandle(process.Thread);
-                Native.CloseHandle(process.Process);
-                return;
+                return process.Process;
             }
         }
         _log($"The window could not be started: {path}");
         Warn($"The window of vibranceGUI could not be started:\n{path}");
+        return 0;
     }
 
     /// <summary>On a thread of its own, because games must be recognized no matter how long the message stays open.</summary>
