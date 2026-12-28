@@ -28,6 +28,7 @@ internal static unsafe partial class Native
     public const uint NoRepeat = 0x4000;
     public const uint AnyProcess = 0xFFFFFFFF;
     public const uint WarningIcon = 0x30;
+    public const uint InFront = 0x10000;
 
     public const int SmallIconWidth = 49;
     public const uint ImageIcon = 1;

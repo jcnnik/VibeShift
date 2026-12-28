@@ -33,6 +33,7 @@ internal sealed unsafe class AgentHost : IHotkey
     private bool _timerSet;
     private bool _stopped;
     private bool _quit;
+    private int _warning;
 
     public AgentHost(Options options, IDisplayBackend backend, string version, Action<string> log)
     {
@@ -264,7 +265,18 @@ internal sealed unsafe class AgentHost : IHotkey
             }
         }
         _log($"The window could not be started: {path}");
-        Native.MessageBoxW(0, $"The window of vibranceGUI could not be started:\n{path}", "vibranceGUI", Native.WarningIcon);
+        Warn($"The window of vibranceGUI could not be started:\n{path}");
+    }
+
+    /// <summary>On a thread of its own, because games must be recognized no matter how long the message stays open.</summary>
+    private void Warn(string text)
+    {
+        if (Interlocked.Exchange(ref _warning, 1) != 0) return; // One at a time is enough, however often the user clicks.
+        new Thread(() =>
+        {
+            Native.MessageBoxW(0, text, "vibranceGUI", Native.WarningIcon | Native.InFront);
+            Volatile.Write(ref _warning, 0);
+        }) { IsBackground = true, Name = "Message" }.Start();
     }
 
     string? IHotkey.Set(string? combination)

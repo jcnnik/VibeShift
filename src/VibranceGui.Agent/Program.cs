@@ -32,11 +32,11 @@ internal static class Program
         var options = Options.Parse(args);
         var log = new FileLog(options.DataDirectory);
 
-        using var mutex = new Mutex(initiallyOwned: true, options.FakeDisplay ? null : MutexName, out bool first);
-        if (!first) return 0;
-
         try
         {
+            using var mutex = TryClaim(options.FakeDisplay ? null : MutexName, log);
+            if (mutex is null) return 0;
+
             using var nvidia = options.FakeDisplay ? null : new NvidiaBackend();
             IDisplayBackend backend = nvidia is not null ? nvidia : new FakeDisplay();
             new AgentHost(options, backend, Version(), log.Write).Run();
@@ -47,6 +47,22 @@ internal static class Program
             log.Write("Stopped by an error: " + ex);
             return 1;
         }
+    }
+
+    /// <returns>Null if there already is an agent or the original.</returns>
+    private static Mutex? TryClaim(string? name, FileLog log)
+    {
+        try
+        {
+            var mutex = new Mutex(initiallyOwned: true, name, out bool first);
+            if (first) return mutex;
+            mutex.Dispose();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            log.Write("vibranceGUI is already running as administrator, so a second one cannot start.");
+        }
+        return null;
     }
 
     private static string Version()
