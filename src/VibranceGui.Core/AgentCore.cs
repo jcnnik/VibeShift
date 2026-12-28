@@ -7,6 +7,10 @@ namespace VibranceGui.Core;
 public interface IAutostart
 {
     bool IsEnabled { get; }
+
+    /// <summary>Windows starts another copy in place of this one, usually the original.</summary>
+    bool StartsAnother { get; }
+
     void Set(bool enabled);
 }
 
@@ -192,7 +196,8 @@ public sealed class AgentCore
         Profiles = _settings.Profiles,
         ActiveProfileId = Controller.State.Game?.Id,
         Displays = Controller.State.Displays,
-        Autostart = ReadAutostart(),
+        Autostart = ReadAutostart(() => _autostart.IsEnabled),
+        AnotherAutostart = ReadAutostart(() => _autostart.StartsAnother),
         PauseHotkey = _settings.PauseHotkey,
         Error = Controller.State.Error,
         Notice = _notice
@@ -302,11 +307,11 @@ public sealed class AgentCore
         Changed();
     }
 
-    private bool ReadAutostart()
+    private bool ReadAutostart(Func<bool> read)
     {
         try
         {
-            return _autostart.IsEnabled;
+            return read();
         }
         catch (Exception ex)
         {

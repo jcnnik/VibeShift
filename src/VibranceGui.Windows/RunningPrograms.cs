@@ -11,6 +11,21 @@ public static unsafe partial class RunningPrograms
     public static IReadOnlyList<RunningProgram> List()
     {
         var names = ProcessNames.List();
+        var result = new Dictionary<string, RunningProgram>(StringComparer.OrdinalIgnoreCase);
+        foreach (nint window in AllWindows())
+        {
+            if (!IsNormalWindow(window, out string title)) continue;
+            uint processId = WindowOwner.Process(window);
+            if (WindowOwner.IsFrame(names.GetValueOrDefault(processId))) processId = WindowOwner.AppInFrame(window);
+            if (processId == Environment.ProcessId || !names.TryGetValue(processId, out string? exe) || result.ContainsKey(exe)) continue;
+            result.Add(exe, new RunningProgram(exe, ProcessNames.FullPath(processId), title));
+        }
+        return [.. result.Values.OrderBy(p => p.WindowTitle, StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    /// <summary>Every top-level window, also the hidden ones.</summary>
+    internal static List<nint> AllWindows()
+    {
         var windows = new List<nint>();
         var handle = GCHandle.Alloc(windows);
         try
@@ -21,17 +36,7 @@ public static unsafe partial class RunningPrograms
         {
             handle.Free();
         }
-
-        var result = new Dictionary<string, RunningProgram>(StringComparer.OrdinalIgnoreCase);
-        foreach (nint window in windows)
-        {
-            if (!IsNormalWindow(window, out string title)) continue;
-            uint processId = WindowOwner.Process(window);
-            if (WindowOwner.IsFrame(names.GetValueOrDefault(processId))) processId = WindowOwner.AppInFrame(window);
-            if (processId == Environment.ProcessId || !names.TryGetValue(processId, out string? exe) || result.ContainsKey(exe)) continue;
-            result.Add(exe, new RunningProgram(exe, ProcessNames.FullPath(processId), title));
-        }
-        return [.. result.Values.OrderBy(p => p.WindowTitle, StringComparer.CurrentCultureIgnoreCase)];
+        return windows;
     }
 
     private static bool IsNormalWindow(nint window, out string title)

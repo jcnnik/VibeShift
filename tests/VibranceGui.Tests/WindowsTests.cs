@@ -156,6 +156,38 @@ internal static class WindowsSmokeTests
     }
 
     [Test]
+    private static void Autostart_takes_the_place_of_the_original()
+    {
+        Check.NeedsWindows();
+        string root = @"Software\vibranceGUI-test-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            var autostart = new Autostart(@"C:\v\vibranceGUI.Agent.exe", root);
+            Check.True(!autostart.StartsAnother);
+            using (var run = Registry.CurrentUser.CreateSubKey(root + @"\Run")) run.SetValue("vibranceGUI", "\"C:\\old\\vibranceGUI.exe\" -minimized");
+            Check.Equal((false, true), (autostart.IsEnabled, autostart.StartsAnother));
+            using (var approval = Registry.CurrentUser.CreateSubKey(root + @"\Explorer\StartupApproved\Run")) approval.SetValue("vibranceGUI", new byte[] { 3 });
+            Check.Equal((false, false), (autostart.IsEnabled, autostart.StartsAnother));
+            autostart.Set(true);
+            Check.Equal((true, false), (autostart.IsEnabled, autostart.StartsAnother));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Test]
+    private static void Only_the_window_of_the_original_is_asked_to_close()
+    {
+        const string forms = "WindowsForms10.Window.8.app.0.141b42a_r6_ad1";
+        Check.True(OriginalProgram.IsMainWindow(forms, "vibranceGUI (NVIDIA, 2.5.0.0) "));
+        Check.True(!OriginalProgram.IsMainWindow(forms, "vibranceGUI Process Explorer"));
+        Check.True(!OriginalProgram.IsMainWindow("HwndWrapper[vibranceGUI;;1]", "vibranceGUI"));
+        Check.True(!OriginalProgram.IsMainWindow("Chrome_WidgetWin_1", "vibranceGUI (fork) - Browser"));
+    }
+
+    [Test]
     private static void The_autostart_command_is_quoted() =>
         Check.Equal("\"C:\\Program Files\\v\\vibranceGUI.Agent.exe\"", new Autostart(@"C:\Program Files\v\vibranceGUI.Agent.exe").Command);
 }

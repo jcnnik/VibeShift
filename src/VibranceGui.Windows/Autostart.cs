@@ -28,15 +28,19 @@ public sealed class Autostart : IAutostart
     internal string Command { get; }
 
     /// <summary>True only if the entry starts exactly this program, not an older copy elsewhere, and is not switched off.</summary>
-    public bool IsEnabled
+    public bool IsEnabled => ActiveCommand() is { } command && IsOwn(command);
+
+    public bool StartsAnother => ActiveCommand() is { } command && !IsOwn(command);
+
+    private bool IsOwn(string command) => string.Equals(command, Command, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>What Windows starts, or null if there is no entry or it is switched off.</summary>
+    private string? ActiveCommand()
     {
-        get
-        {
-            using var run = Registry.CurrentUser.OpenSubKey(_runKey);
-            if (!string.Equals(run?.GetValue(EntryName) as string, Command, StringComparison.OrdinalIgnoreCase)) return false;
-            using var approval = Registry.CurrentUser.OpenSubKey(_approvalKey);
-            return !IsSwitchedOff(approval?.GetValue(EntryName) as byte[]);
-        }
+        using var run = Registry.CurrentUser.OpenSubKey(_runKey);
+        if (run?.GetValue(EntryName) is not string command) return null;
+        using var approval = Registry.CurrentUser.OpenSubKey(_approvalKey);
+        return IsSwitchedOff(approval?.GetValue(EntryName) as byte[]) ? null : command;
     }
 
     public void Set(bool enabled)

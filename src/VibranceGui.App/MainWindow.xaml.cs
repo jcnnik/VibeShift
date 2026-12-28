@@ -14,6 +14,7 @@ using System.Windows.Navigation;
 using System.Windows.Shell;
 using System.Windows.Threading;
 using VibranceGui.Ipc;
+using VibranceGui.Windows;
 
 namespace VibranceGui.App;
 
@@ -24,6 +25,7 @@ namespace VibranceGui.App;
 internal sealed partial class MainWindow : Window
 {
     private const int PreviewSeconds = 3;
+    private const string OtherStarts = "Windows still starts another vibranceGUI, usually the original.";
 
     private readonly Session _session;
     private readonly DispatcherTimer _previewing, _undoing;
@@ -63,7 +65,11 @@ internal sealed partial class MainWindow : Window
             Show(ConnectingText, _session.State is null);
             _session.Detach();
             _ = AllowSetForegroundWindow(-1); // The other window is in the background and could only blink.
-            client = await AgentClient.ConnectAsync(PipeAgentLink.StartAgent);
+            client = await AgentClient.ConnectAsync(() =>
+            {
+                if (OriginalProgram.IsRunning) throw new OriginalIsRunningException();
+                PipeAgentLink.StartAgent();
+            });
             if (await client.ShowOtherWindowAsync())
             {
                 client.Dispose();
@@ -71,14 +77,18 @@ internal sealed partial class MainWindow : Window
             }
             Attach(new PipeAgentLink(client), await client.SubscribeAsync());
         }
+        catch (OriginalIsRunningException)
+        {
+            ConnectingText.Visibility = Visibility.Collapsed;
+            ShowMessage("The original vibranceGUI is running, and only one can run at a time. Switching closes it and takes over its start with Windows.", "Switch", SwitchOver);
+        }
         catch (Exception ex) when (ex is TimeoutException or IOException or AgentException or Win32Exception or UnauthorizedAccessException)
         {
             client?.Dispose();
             string text = ex switch
             {
                 UnauthorizedAccessException => "The background part of vibranceGUI runs as administrator. Quit it from the tray and start it normally.",
-                // The agent does not start while the original runs, because both would fight over the displays.
-                TimeoutException => "The background part of vibranceGUI does not start. If the original vibranceGUI is running, quit it first.",
+                TimeoutException => "The background part of vibranceGUI does not start.",
                 _ => $"No connection to the background part of vibranceGUI. {ex.Message}",
             };
             ConnectingText.Visibility = Visibility.Collapsed;
@@ -86,6 +96,23 @@ internal sealed partial class MainWindow : Window
         }
         return true;
     }
+
+    private sealed class OriginalIsRunningException : Exception;
+
+    private async void SwitchOver()
+    {
+        Show(ConnectingText, true);
+        if (!await OriginalProgram.CloseAsync())
+        {
+            Show(ConnectingText, false);
+            ShowMessage("The original vibranceGUI does not close. Quit it with a right click on its icon next to the clock.", "Try again", Reconnect);
+            return;
+        }
+        if (!await ConnectAsync()) Close();
+        else if (_session.State?.AnotherAutostart == true) StartWithWindows();
+    }
+
+    private async void StartWithWindows() => await _session.SendAsync(l => l.SetAutostartAsync(true));
 
     private async void Reconnect()
     {
@@ -361,12 +388,15 @@ internal sealed partial class MainWindow : Window
 
     private void RefreshStateMessage(AgentState state)
     {
-        string? text = state.Error ?? state.Displays.FirstOrDefault(d => d.Error is not null)?.Error ?? state.Notice;
+        string? problem = state.Error ?? state.Displays.FirstOrDefault(d => d.Error is not null)?.Error;
+        bool takeOver = problem is null && state.AnotherAutostart && _dismissed != OtherStarts;
+        string? text = problem ?? (takeOver ? OtherStarts : state.Notice);
         bool visible = MessageBar.Visibility == Visibility.Visible, fromState = MessageBar.Tag is "state";
         if (text is null && visible && fromState) HideMessage();
         if (text is null || text == _dismissed || (visible && !fromState)) return;
         if (visible && MessageText.Text == text) return;
-        ShowMessage(text);
+        if (takeOver) ShowMessage(text, "Start this one instead", StartWithWindows);
+        else ShowMessage(text);
         MessageBar.Tag = "state";
     }
 

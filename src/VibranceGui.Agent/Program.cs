@@ -23,9 +23,6 @@ internal sealed record Options(string DataDirectory, string? PipeName, bool Fake
 
 internal static class Program
 {
-    /// <summary>The name the original uses. Two programs that change the same setting would only disturb each other.</summary>
-    private const string MutexName = "vibranceGUI~Mutex";
-
     [STAThread]
     private static int Main(string[] args)
     {
@@ -34,7 +31,7 @@ internal static class Program
 
         try
         {
-            using var mutex = TryClaim(options.FakeDisplay ? null : MutexName, log);
+            using var mutex = TryClaim(options.FakeDisplay ? null : OriginalProgram.MutexName, log);
             if (mutex is null) return 0;
 
             using var nvidia = options.FakeDisplay ? null : new NvidiaBackend();

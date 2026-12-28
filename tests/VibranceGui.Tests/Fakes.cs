@@ -122,12 +122,14 @@ internal sealed class FakeRecovery : IRecoveryStore
 internal sealed class FakeAutostart : IAutostart
 {
     public bool IsEnabled { get; private set; }
+    public bool StartsAnother { get; set; }
     public Exception? Error;
 
     public void Set(bool enabled)
     {
         if (Error is not null) throw Error;
         IsEnabled = enabled;
+        StartsAnother = false;
     }
 }
 
