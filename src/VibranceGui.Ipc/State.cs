@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Serialization;
 
 namespace VibranceGui.Ipc;
@@ -17,6 +18,26 @@ public static class Level
 /// <summary>One game and the level to use while it has focus.</summary>
 public sealed record Profile
 {
+    public Profile() { }
+
+    /// <summary>
+    /// For reading JSON. Properties that are missing there get the default values from here; the ones below would be
+    /// ignored by the generated code.
+    /// </summary>
+    [JsonConstructor, SetsRequiredMembers]
+    public Profile(
+        string exeName, string id = "", string name = "", string? exePath = null,
+        int level = Ipc.Level.DefaultForGames, bool onlyGameDisplay = true, bool enabled = true)
+    {
+        ExeName = exeName;
+        Id = id;
+        Name = name;
+        ExePath = exePath;
+        Level = level;
+        OnlyGameDisplay = onlyGameDisplay;
+        Enabled = enabled;
+    }
+
     /// <summary>Identifies the profile for as long as it exists. The agent fills in a missing one.</summary>
     public string Id { get; init; } = "";
 
