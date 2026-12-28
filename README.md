@@ -20,7 +20,7 @@ Two programs share the work:
 - `vibranceGUI.Agent.exe` runs in the background with an icon next to the clock. It recognizes games and sets the level.
 - `vibranceGUI.exe` is the window. It only exists while it is open and talks to the agent through a local pipe that no other user can access.
 
-The agent does not check anything at regular intervals. It sleeps until Windows reports that another window came to the front, that the displays changed, or that you clicked something. It talks to the driver only if a level really has to change.
+The agent does not check anything at regular intervals. It sleeps until Windows reports that another window came to the front, that the displays changed, or that you clicked something. It writes to the driver only if a level really has to change. It reads from it at the start, after the displays changed or the PC woke up, when a game gets focus and right before every change. If the driver does not answer, it tries again a limited number of times.
 
 Good to know:
 
