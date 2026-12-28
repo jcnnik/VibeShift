@@ -574,7 +574,26 @@ internal sealed partial class MainWindow : Window
         nint window = new WindowInteropHelper(this).Handle;
         int round = 2; // DWMWCP_ROUND. Fails without harm before Windows 11.
         _ = DwmSetWindowAttribute(window, 33, ref round, sizeof(int));
+        // Windows shows a new window before its first picture is there, and that would flash white. So it stays invisible
+        // until then. Sometimes that is still a moment too early, so what is behind the picture has to be dark as well.
+        HwndSource.FromHwnd(window).AddHook(PaintDark);
+        Cloak(window, true);
+        ContentRendered += (_, _) => Cloak(window, false);
         FitToMonitor(window);
+    }
+
+    private static void Cloak(nint window, bool on)
+    {
+        int value = on ? 1 : 0;
+        _ = DwmSetWindowAttribute(window, 13, ref value, sizeof(int)); // DWMWA_CLOAK
+    }
+
+    private static nint PaintDark(nint window, int message, nint canvas, nint y, ref bool handled)
+    {
+        if (message != 0x0014) return 0; // WM_ERASEBKGND
+        _ = FillRect(canvas, [0, 0, short.MaxValue, short.MaxValue], GetStockObject(4)); // BLACK_BRUSH
+        handled = true;
+        return 1;
     }
 
     /// <summary>Small screens with a large scale, such as 1366 x 768: shrinks instead of cutting off.</summary>
@@ -611,6 +630,12 @@ internal sealed partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     private static extern int AllowSetForegroundWindow(int processId);
+
+    [DllImport("user32.dll")]
+    private static extern int FillRect(nint canvas, int[] rectangle, nint brush);
+
+    [DllImport("gdi32.dll")]
+    private static extern nint GetStockObject(int number);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);
