@@ -43,6 +43,6 @@ public sealed class RecoveryStore(string directory) : IRecoveryStore
             if (File.Exists(FilePath)) File.Delete(FilePath);
             return;
         }
-        AtomicFile.Write(FilePath, JsonSerializer.Serialize(new RecoveryRecord(entries), FileJson.Default.RecoveryRecord), flush: false);
+        AtomicFile.Write(FilePath, JsonSerializer.Serialize(new RecoveryRecord(entries), FileJson.Default.RecoveryRecord));
     }
 }
