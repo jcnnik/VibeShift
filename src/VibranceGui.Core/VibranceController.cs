@@ -248,14 +248,16 @@ public sealed class VibranceController
 
     private void ReadWindow()
     {
-        if (Guard(_foreground.Read, null, "Reading the foreground window failed") is { } window)
+        // No foreground window is not the same as "the game lost focus": keep the last known one.
+        var window = Guard(_foreground.Read, null, "Reading the foreground window failed");
+        if (window is not null) _window = window;
+        if (window is { Certain: true })
         {
-            _window = window;
             _missingWindow = 0;
             return;
         }
-        // No foreground window is not the same as "the game lost focus": keep the last known one and look again soon,
-        // but only a few times. On the lock screen this can last for hours, and unlocking raises an event anyway.
+        // Look again soon, but only a few times. On the lock screen this can last for hours, and unlocking raises an
+        // event anyway.
         if (_missingWindow < 4) Schedule(TimeSpan.FromMilliseconds(250 << _missingWindow++));
     }
 

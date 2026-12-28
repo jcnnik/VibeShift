@@ -297,6 +297,31 @@ internal static class ControllerTests
     }
 
     [Test]
+    private static void A_store_app_that_moves_into_its_frame_late_is_found()
+    {
+        var rig = new Rig().Start();
+        rig.Foreground.Window = new("", D1, Certain: false);
+        rig.Controller.NotifyForegroundChanged();
+        rig.Settle();
+        Check.Equal(50, rig.Oled.Value);
+        rig.FocusSilently("game.exe");
+        rig.Advance(500);
+        Check.Equal(80, rig.Oled.Value);
+    }
+
+    [Test]
+    private static void A_program_that_stays_unknown_counts_as_desktop_and_is_not_asked_about_forever()
+    {
+        var rig = new Rig().Start();
+        rig.Focus("game.exe");
+        rig.Foreground.Window = new("", D1, Certain: false);
+        rig.Controller.NotifyForegroundChanged();
+        Check.True(rig.Advance(3600 * 1000.0) <= 5);
+        Check.Equal(50, rig.Oled.Value);
+        Check.Equal(null, rig.Controller.NextWake);
+    }
+
+    [Test]
     private static void A_failing_foreground_source_keeps_the_current_level()
     {
         var rig = new Rig().Start();

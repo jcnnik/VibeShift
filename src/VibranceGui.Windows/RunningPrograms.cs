@@ -26,7 +26,8 @@ public static unsafe partial class RunningPrograms
         foreach (nint window in windows)
         {
             if (!IsNormalWindow(window, out string title)) continue;
-            GetWindowThreadProcessId(window, out uint processId);
+            uint processId = WindowOwner.Process(window);
+            if (WindowOwner.IsFrame(names.GetValueOrDefault(processId))) processId = WindowOwner.AppInFrame(window);
             if (processId == Environment.ProcessId || !names.TryGetValue(processId, out string? exe) || result.ContainsKey(exe)) continue;
             result.Add(exe, new RunningProgram(exe, ProcessNames.FullPath(processId), title));
         }
@@ -73,9 +74,6 @@ public static unsafe partial class RunningPrograms
 
     [LibraryImport("user32.dll")]
     private static partial int GetWindowTextW(nint window, char* text, int capacity);
-
-    [LibraryImport("user32.dll")]
-    private static partial uint GetWindowThreadProcessId(nint window, out uint processId);
 
     [LibraryImport("dwmapi.dll")]
     private static partial int DwmGetWindowAttribute(nint window, uint attribute, void* value, uint size);

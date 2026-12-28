@@ -51,21 +51,24 @@ public sealed unsafe partial class ForegroundWatcher : IForegroundSource, IDispo
     {
         nint window = GetForegroundWindow();
         if (window == 0) return null;
-        uint process = 0;
-        if (GetWindowThreadProcessId(window, &process) == 0) return null;
+        uint process = WindowOwner.Process(window);
+        if (process == 0) return null;
 
         MonitorInfo monitor;
         Unsafe.SkipInit(out monitor);
         monitor.Size = (uint)sizeof(MonitorInfo);
         string display = GetMonitorInfoW(MonitorFromWindow(window, NearestMonitor), &monitor) != 0 ? new string(monitor.Device) : "";
 
-        if (window != _cachedWindow || process != _cachedProcess || _cachedName.Length == 0)
-        {
-            _cachedName = ProcessNames.FileName(process) ?? "";
-            _cachedWindow = window;
-            _cachedProcess = process;
-        }
-        return new ForegroundWindow(_cachedName, display);
+        if (window == _cachedWindow && process == _cachedProcess) return new ForegroundWindow(_cachedName, display);
+
+        string name = ProcessNames.FileName(process) ?? "";
+        if (WindowOwner.IsFrame(name)) name = ProcessNames.FileName(WindowOwner.AppInFrame(window)) ?? "";
+        // Only a success is worth remembering. A store app can move into its frame after the frame came to the front.
+        if (name.Length == 0) return new ForegroundWindow("", display, Certain: false);
+        _cachedName = name;
+        _cachedWindow = window;
+        _cachedProcess = process;
+        return new ForegroundWindow(name, display);
     }
 
     public void Dispose()
@@ -105,9 +108,6 @@ public sealed unsafe partial class ForegroundWatcher : IForegroundSource, IDispo
 
     [LibraryImport("user32.dll")]
     private static partial nint GetForegroundWindow();
-
-    [LibraryImport("user32.dll")]
-    private static partial uint GetWindowThreadProcessId(nint window, uint* processId);
 
     [LibraryImport("user32.dll")]
     private static partial nint MonitorFromWindow(nint window, uint flags);
