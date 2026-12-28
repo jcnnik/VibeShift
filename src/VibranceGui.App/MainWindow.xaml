@@ -12,7 +12,7 @@
         <shell:WindowChrome CaptionHeight="48" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
-    <Grid x:Name="Root" Width="1000" Height="660" ClipToBounds="True" Background="{DynamicResource Night}" MouseMove="OnTilt">
+    <Grid x:Name="Root" Width="1000" Height="660" ClipToBounds="True" Background="{DynamicResource Night}">
 
         <!-- The street and the light on it. Nothing in here reacts to the mouse. -->
         <Grid x:Name="Scene" IsHitTestVisible="False">
@@ -41,7 +41,7 @@
             <Rectangle x:Name="Floor" Height="420" Margin="-100,0,-100,-190" VerticalAlignment="Bottom" />
         </Grid>
 
-        <app:CompareLine x:Name="Line" Height="322" VerticalAlignment="Top" FocusVisualStyle="{x:Null}" ValueChanged="OnLineMoved"
+        <app:CompareLine x:Name="Line" Visibility="Collapsed" Height="322" VerticalAlignment="Top" FocusVisualStyle="{x:Null}" ValueChanged="OnLineMoved"
                          AutomationProperties.Name="Comparison line, percent from the left" />
 
         <!-- Title bar -->
@@ -59,11 +59,11 @@
             <Button DockPanel.Dock="Right" Style="{StaticResource WindowButton}" Margin="12,0,0,0" Click="OnMinimize" AutomationProperties.Name="Minimize">
                 <Path Data="M1,6 H11" Stroke="{DynamicResource Ink}" StrokeThickness="1.2" Width="12" Height="12" />
             </Button>
-            <Button x:Name="SettingsButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="OnOpenSettings" ToolTip="Settings" AutomationProperties.Name="Settings">
+            <Button x:Name="SettingsButton" Visibility="Collapsed" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Click="OnOpenSettings" ToolTip="Settings" AutomationProperties.Name="Settings">
                 <Path Data="M2,5 H9 M13.5,5 H16 M2,13 H4.5 M9,13 H16 M13.45,5 A2.2,2.2 0 1 1 9.05,5 A2.2,2.2 0 1 1 13.45,5 M8.95,13 A2.2,2.2 0 1 1 4.55,13 A2.2,2.2 0 1 1 8.95,13"
                       Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="18" Height="18" />
             </Button>
-            <Button x:Name="PauseButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="0,0,2,0" Click="OnPause">
+            <Button x:Name="PauseButton" Visibility="Collapsed" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Margin="0,0,2,0" Click="OnPause">
                 <Path x:Name="PauseSymbol" Stroke="{DynamicResource Ink}" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" />
             </Button>
         </DockPanel>
@@ -109,7 +109,14 @@
         </Grid>
 
         <!-- Shown while there is no connection yet -->
-        <TextBlock x:Name="ConnectingText" Text="Starting the background part" Foreground="{DynamicResource Mute}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <TextBlock x:Name="ConnectingText" Text="Starting the background part" FontSize="16" Foreground="{DynamicResource Mute}" Margin="44" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+
+        <!-- There is no connection, and the user has to decide something first -->
+        <StackPanel x:Name="ProblemPanel" Width="520" Margin="44" HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed">
+            <TextBlock x:Name="ProblemTitle" FontSize="30" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" />
+            <TextBlock x:Name="ProblemText" FontSize="16" LineHeight="23" Foreground="{DynamicResource Mute}" TextWrapping="Wrap" Margin="0,10,0,22" />
+            <Button x:Name="ProblemAction" Style="{StaticResource WhiteButton}" Height="40" HorizontalAlignment="Left" Click="OnProblemAction" />
+        </StackPanel>
 
         <!-- Options for the selection -->
         <Grid x:Name="MenuLayer" Visibility="Collapsed">
@@ -188,14 +195,15 @@
             </Border>
         </Grid>
 
-        <!-- Something went wrong, or is worth knowing -->
-        <Border x:Name="MessageBar" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="24,272,24,0" MaxWidth="680" MinHeight="44" CornerRadius="22" Padding="20,4,6,4" Background="#F20C0A1A" BorderBrush="{DynamicResource Line}" BorderThickness="1" Visibility="Collapsed">
+        <!-- Something is worth knowing. Below the title bar, in line with everything else. -->
+        <Border x:Name="MessageBar" VerticalAlignment="Top" Margin="12,48,12,0" MinHeight="44" CornerRadius="12" Padding="16,4,6,4" Background="#F2110E22" BorderBrush="{DynamicResource Line}" BorderThickness="1" Visibility="Collapsed">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Width="34" Height="34" Click="OnDismissMessage" AutomationProperties.Name="Dismiss">
                     <Path Data="M1.5,1.5 L10.5,10.5 M10.5,1.5 L1.5,10.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.4" Width="12" Height="12" />
                 </Button>
-                <Button x:Name="MessageAction" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Height="32" Padding="14,0" Margin="0,0,2,0" Click="OnMessageAction" />
-                <TextBlock x:Name="MessageText" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,6,14,6" AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="MessageAction" DockPanel.Dock="Right" Style="{StaticResource PillButton}" FontSize="14" Height="32" Padding="14,0" Margin="0,0,2,0" Click="OnMessageAction" />
+                <Path Data="M8,7.2 V11.4 M8,4.6 V4.7 M15,8 A7,7 0 1 1 1,8 A7,7 0 1 1 15,8" Stroke="{DynamicResource Mute}" StrokeThickness="1.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="16" Height="16" Margin="0,0,12,0" />
+                <TextBlock x:Name="MessageText" FontSize="14" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,6,14,6" AutomationProperties.LiveSetting="Polite" />
             </DockPanel>
         </Border>
 

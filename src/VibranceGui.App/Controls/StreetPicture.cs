@@ -19,7 +19,6 @@ internal sealed class StreetPicture : FrameworkElement
     private BitmapSource? _original;
     private WriteableBitmap? _left, _right;
     private double? _split;
-    private Vector _shift;
 
     public StreetPicture()
     {
@@ -47,25 +46,13 @@ internal sealed class StreetPicture : FrameworkElement
         }
     }
 
-    /// <summary>Moves the picture a little, against the mouse.</summary>
-    public Vector Shift
-    {
-        get => _shift;
-        set
-        {
-            _shift = value;
-            InvalidateVisual();
-        }
-    }
-
     protected override void OnRender(DrawingContext context)
     {
         if (_original is null) return;
-        var place = Rect.Offset(Area, _shift);
-        context.DrawImage(Coloured(RightFactor, _right), place);
+        context.DrawImage(Coloured(RightFactor, _right), Area);
         if (Split is not { } split) return;
         context.PushClip(new RectangleGeometry(new Rect(0, 0, Math.Max(0, split), ActualHeight)));
-        context.DrawImage(Coloured(LeftFactor, _left), place);
+        context.DrawImage(Coloured(LeftFactor, _left), Area);
         context.Pop();
     }
 

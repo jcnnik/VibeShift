@@ -25,7 +25,7 @@ namespace VibranceGui.App;
 internal sealed partial class MainWindow : Window
 {
     private const int PreviewSeconds = 3;
-    private const string OtherStarts = "Windows still starts another vibranceGUI, usually the original.";
+    private const string OtherStarts = "Windows still starts another vibranceGUI when you sign in.";
 
     private readonly Session _session;
     private readonly DispatcherTimer _previewing, _undoing;
@@ -79,20 +79,18 @@ internal sealed partial class MainWindow : Window
         }
         catch (OriginalIsRunningException)
         {
-            ConnectingText.Visibility = Visibility.Collapsed;
-            ShowMessage("The original vibranceGUI is running, and only one can run at a time. Switching closes it and takes over its start with Windows.", "Switch", SwitchOver);
+            ShowProblem("The original vibranceGUI is running", "Only one of them can run at a time. Switching closes the original and takes over its start with Windows.", "Switch to this one", SwitchOver);
         }
         catch (Exception ex) when (ex is TimeoutException or IOException or AgentException or Win32Exception or UnauthorizedAccessException)
         {
             client?.Dispose();
-            string text = ex switch
+            var (title, text) = ex switch
             {
-                UnauthorizedAccessException => "The background part of vibranceGUI runs as administrator. Quit it from the tray and start it normally.",
-                TimeoutException => "The background part of vibranceGUI does not start.",
-                _ => $"No connection to the background part of vibranceGUI. {ex.Message}",
+                UnauthorizedAccessException => ("The background part runs as administrator", "Quit it with a right click on its icon next to the clock, then start it normally."),
+                TimeoutException => ("The background part does not start", "It recognizes the games and sets their levels, so nothing works without it."),
+                _ => ("No connection to the background part", ex.Message),
             };
-            ConnectingText.Visibility = Visibility.Collapsed;
-            ShowMessage(text, "Try again", Reconnect);
+            ShowProblem(title, text, "Try again", Reconnect);
         }
         return true;
     }
@@ -101,11 +99,10 @@ internal sealed partial class MainWindow : Window
 
     private async void SwitchOver()
     {
-        Show(ConnectingText, true);
+        Show(ConnectingText, _session.State is null);
         if (!await OriginalProgram.CloseAsync())
         {
-            Show(ConnectingText, false);
-            ShowMessage("The original vibranceGUI does not close. Quit it with a right click on its icon next to the clock.", "Try again", Reconnect);
+            ShowProblem("The original vibranceGUI does not close", "Quit it with a right click on its icon next to the clock.", "Try again", Reconnect);
             return;
         }
         if (!await ConnectAsync()) Close();
@@ -122,6 +119,7 @@ internal sealed partial class MainWindow : Window
     internal void Attach(IAgentLink link, AgentState state)
     {
         HideMessage();
+        Show(ProblemPanel, false);
         LookForRunning();
         _session.Attach(link, state, FirstChoice(state, _runningNames));
     }
@@ -147,6 +145,7 @@ internal sealed partial class MainWindow : Window
         Show(LevelPanel, !empty);
         Show(EmptyPanel, empty);
         Show(PauseButton, !empty);
+        Show(SettingsButton, true);
         string pause = state.Paused ? "Resume" : "Pause";
         PauseButton.ToolTip = pause;
         AutomationProperties.SetName(PauseButton, pause);
@@ -299,14 +298,6 @@ internal sealed partial class MainWindow : Window
         if (Street?.Split is not null) Street.Split = Line.Position;
     }
 
-    /// <summary>The picture gives way a little to the mouse, which makes it look deep.</summary>
-    private void OnTilt(object sender, MouseEventArgs e)
-    {
-        if (!Drawing.MayMove || Line.IsMouseCaptured || Scale.IsDragging) return;
-        var at = e.GetPosition(Root);
-        Street.Shift = new Vector((at.X / Root.Width - 0.5) * -14, (at.Y / Root.Height - 0.5) * -9);
-    }
-
     // ---------------------------------------------------------------- what the user does
 
     private async void OnLevelMoved(int level) => await _session.SetLevelAsync(level);
@@ -395,13 +386,35 @@ internal sealed partial class MainWindow : Window
         if (text is null && visible && fromState) HideMessage();
         if (text is null || text == _dismissed || (visible && !fromState)) return;
         if (visible && MessageText.Text == text) return;
-        if (takeOver) ShowMessage(text, "Start this one instead", StartWithWindows);
+        if (takeOver) ShowMessage(text, "Start this one", StartWithWindows);
         else ShowMessage(text);
         MessageBar.Tag = "state";
     }
 
+    /// <summary>Without a connection there is nothing else to show, so the problem gets the whole window.</summary>
+    internal void ShowProblem(string title, string text, string action, Action run)
+    {
+        Show(ConnectingText, false);
+        if (_session.State is not null)
+        {
+            ShowMessage($"{title}. {text}", action, run);
+            return;
+        }
+        (ProblemTitle.Text, ProblemText.Text, ProblemAction.Content, _messageAction) = (title, text, action, run);
+        Show(ProblemPanel, true);
+        Dim.Glide(OpacityProperty, 0.55);
+        UIElementAutomationPeer.CreatePeerForElement(ProblemTitle)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+    }
+
+    private void OnProblemAction(object sender, RoutedEventArgs e)
+    {
+        Show(ProblemPanel, false);
+        _messageAction?.Invoke();
+    }
+
     private void ShowMessage(string text, string? action = null, Action? run = null)
     {
+        if (MessageBar.Visibility != Visibility.Visible) MessageBar.FadeIn();
         _undoing.Stop();
         MessageText.Text = text;
         _messageAction = run;
