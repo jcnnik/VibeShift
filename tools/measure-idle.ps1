@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Measures what the vibranceGUI agent costs while nothing happens.
+    Measures what the VibeShift agent costs while nothing happens.
 
 .DESCRIPTION
     Starts the given program, or uses the agent that is already running, waits until it has settled, and compares two
@@ -13,7 +13,7 @@
     The agent that runs right now, for one minute.
 
 .EXAMPLE
-    .\measure-idle.ps1 -Path .\vibranceGUI.Agent.exe -Arguments '--fake-display','--data','C:\Temp\agent','--pipe','idle-test'
+    .\measure-idle.ps1 -Path .\VibeShift.Agent.exe -Arguments '--fake-display','--data','C:\Temp\agent','--pipe','idle-test'
     A fresh one with a display that only exists in memory.
 #>
 [CmdletBinding()]
@@ -56,7 +56,7 @@ if ($Path) {
     $id = $started.Id
 }
 else {
-    $running = @(Get-Process -Name 'vibranceGUI.Agent' -ErrorAction SilentlyContinue)
+    $running = @(Get-Process -Name 'VibeShift.Agent' -ErrorAction SilentlyContinue)
     if ($running.Count -ne 1) { throw "Expected one running agent, found $($running.Count). Use -Path to start one." }
     $id = $running[0].Id
 }

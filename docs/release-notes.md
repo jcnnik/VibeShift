@@ -1,22 +1,27 @@
-A round of careful testing on a real PC. If you have version 3.0.0, click "Update" in the window.
+The first release of VibeShift. It gives your games more colour with the digital vibrance of your NVIDIA GPU, and puts everything back when you leave them.
 
-**Better**
+VibeShift is made by Verix and based on [vibranceGUI by juv](https://github.com/juv/vibranceGUI). It has new code, a new window and now also a name of its own. Versions 3.0.0 and 3.0.1 in this repository were the same program under its old name.
 
-- A game gets its colours as soon as it comes to the front. Before, there was a wait of 0.15 seconds.
-- A game that moves to another display while it starts is followed.
+**What it does**
 
-**Fixed**
+- Each game has its own level from 0% (the normal picture) to 100%. By default only the display the game is on changes.
+- A small agent runs in the background. It needs about 6 MB and no measurable CPU time while nothing happens.
+- A card at the tray icon and a window with a comparison show what a level does.
+- New versions show up in the window and in the tray card, and one click installs them.
 
-- If the PC or the program crashed while a level was being changed, a display could keep the level of the game.
-- An update that is interrupted is repaired at the next start, and the window stays open until an update is finished.
-- A level that was changed without a connection to the background process could end up at another game.
-- Settings that could not be saved are tried again when the program ends.
-- The Tab key no longer gets lost in the closed list of the tray card.
-- All files now have complete version information.
+**Coming from vibranceGUI?**
 
-**Which file for a new installation?**
+Your games and levels are taken over. If vibranceGUI is running or starts with Windows, VibeShift offers to take its place.
 
-- `vibranceGUI-win-x64.zip` works everywhere and is the right one if you are not sure.
-- `vibranceGUI-win-x64-needs-dotnet-10.zip` is much smaller and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+**Which file?**
 
-Unpack all files into one folder and start `vibranceGUI.exe`. The files are not signed, so Windows SmartScreen may warn at the first start.
+- `VibeShift-win-x64.zip` works everywhere and is the right one if you are not sure.
+- `VibeShift-win-x64-needs-dotnet-10.zip` is much smaller and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+Unpack all files into one folder and start `VibeShift.exe`.
+
+**Good to know**
+
+- It needs an NVIDIA GPU and Windows 10 or 11.
+- So far it has been tried on one PC with an RTX 5080 and two displays, one of them with HDR on.
+- The files are not signed, so Windows SmartScreen may warn at the first start.

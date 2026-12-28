@@ -5,11 +5,11 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <Deterministic>true</Deterministic>
-    <Version>3.0.0-dev</Version>
+    <Version>1.0.0-dev</Version>
     <!-- Set by the build of a release on GitHub, from the name of the tag. -->
     <Version Condition="'$(RELEASE_VERSION)' != ''">$(RELEASE_VERSION)</Version>
-    <Product>vibranceGUI</Product>
-    <Company>jcnnik</Company>
-    <Copyright>juvlarN, jcnnik and contributors</Copyright>
+    <Product>VibeShift</Product>
+    <Company>Verix</Company>
+    <Copyright>Verix. Based on vibranceGUI by juvlarN and contributors</Copyright>
   </PropertyGroup>
 </Project>

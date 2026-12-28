@@ -38,14 +38,14 @@ jobs:
 
       - name: Test
         run: |
-          dotnet run --project tests/VibranceGui.Tests -c Release
+          dotnet run --project tests/VibeShift.Tests -c Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet run --project tests/VibranceGui.App.Tests -c Release
+          dotnet run --project tests/VibeShift.App.Tests -c Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       # Opens the real window and the tray card with invented data, clicks through them and saves a picture of every state.
       - name: Take pictures of the window
-        run: dotnet run --project tests/VibranceGui.App.Snapshots -c Release -- out/pictures
+        run: dotnet run --project tests/VibeShift.App.Snapshots -c Release -- out/pictures
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -54,49 +54,49 @@ jobs:
 
       - name: Publish agent and probe (NativeAOT)
         run: |
-          dotnet publish src/VibranceGui.Agent -c Release -r win-x64 -o out/agent
+          dotnet publish src/VibeShift.Agent -c Release -r win-x64 -o out/agent
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet publish tools/VibranceGui.Probe -c Release -r win-x64 -o out/probe
+          dotnet publish tools/VibeShift.Probe -c Release -r win-x64 -o out/probe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Publish window
         run: |
-          dotnet publish src/VibranceGui.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out/app
+          dotnet publish src/VibeShift.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out/app
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dotnet publish src/VibranceGui.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out/app-self-contained
+          dotnet publish src/VibeShift.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o out/app-self-contained
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       # The finished programs from here on, not the build output.
       - name: Test the finished agent
         env:
-          VIBRANCEGUI_AGENT: ${{ github.workspace }}\out\agent\vibranceGUI.Agent.exe
-        run: dotnet run --project tests/VibranceGui.Tests -c Release --no-build -- AgentProcess
+          VIBESHIFT_AGENT: ${{ github.workspace }}\out\agent\VibeShift.Agent.exe
+        run: dotnet run --project tests/VibeShift.Tests -c Release --no-build -- AgentProcess
 
       - name: Measure the idle agent
         run: >
-          ./tools/measure-idle.ps1 -Path out/agent/vibranceGUI.Agent.exe
-          -Arguments '--fake-display','--data',"$env:RUNNER_TEMP\idle",'--pipe','vibranceGUI.idle'
+          ./tools/measure-idle.ps1 -Path out/agent/VibeShift.Agent.exe
+          -Arguments '--fake-display','--data',"$env:RUNNER_TEMP\idle",'--pipe','VibeShift.idle'
           -Seconds 60 -MaxPrivateMB 20 -MaxCpuMilliseconds 50 -ReportFile out/idle.json
 
       - name: Put the packages together
         run: |
           foreach ($kind in 'app', 'app-self-contained') {
-            Copy-Item out/agent/vibranceGUI.Agent.exe "out/$kind"
+            Copy-Item out/agent/VibeShift.Agent.exe "out/$kind"
           }
           Get-ChildItem out -Recurse -Filter *.pdb | Remove-Item
           Get-ChildItem out -Recurse -File | Select-Object @{ n = 'File'; e = { Resolve-Path -Relative $_ } }, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } }
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: vibranceGUI-win-x64-needs-dotnet-10
+          name: VibeShift-win-x64-needs-dotnet-10
           path: out/app
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: vibranceGUI-win-x64
+          name: VibeShift-win-x64
           path: out/app-self-contained
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: vibranceGUI-probe-win-x64
+          name: VibeShift-probe-win-x64
           path: |
             out/probe
             out/idle.json
@@ -119,8 +119,8 @@ jobs:
       - name: Publish the packages
         run: |
           mkdir packages && cd packages
-          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'vibranceGUI-*'
-          for name in vibranceGUI-win-x64 vibranceGUI-win-x64-needs-dotnet-10; do zip -j "$name.zip" "$name"/*; done
-          zip -j vibranceGUI-probe-win-x64.zip vibranceGUI-probe-win-x64/probe/*.exe
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'VibeShift-*'
+          for name in VibeShift-win-x64 VibeShift-win-x64-needs-dotnet-10; do zip -j "$name.zip" "$name"/*; done
+          zip -j VibeShift-probe-win-x64.zip VibeShift-probe-win-x64/probe/*.exe
           sha256sum *.zip | tee SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" *.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --title "vibranceGUI ${GITHUB_REF_NAME#v}" --notes-file ../docs/release-notes.md
+          gh release create "$GITHUB_REF_NAME" *.zip SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "VibeShift ${GITHUB_REF_NAME#v}" --notes-file ../docs/release-notes.md

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The process that runs all day. Compiled ahead of time and without any UI framework, because everything it loads
+    stays in memory for as long as the PC is on.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>VibeShift.Agent</RootNamespace>
+    <AssemblyName>VibeShift.Agent</AssemblyName>
+    <AssemblyTitle>VibeShift</AssemblyTitle>
+    <ApplicationIcon>..\..\assets\VibeShift.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+    <RuntimeIdentifier Condition="'$(OS)' == 'Windows_NT' and '$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <!-- Can be switched off to build where the compiler package is not available: -p:PublishAot=false -->
+    <PublishAot Condition="'$(PublishAot)' == ''">true</PublishAot>
+    <OptimizationPreference>Size</OptimizationPreference>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EventSourceSupport>false</EventSourceSupport>
+
+    <!-- No second GC thread, and free memory goes back to Windows instead of being kept for later. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
+  </PropertyGroup>
+  <ItemGroup>
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="9" />
+    <!--
+      The GC derives the size of its youngest generation from the CPU cache. On CPUs with a very large cache it would let
+      a lot of garbage pile up before it cleans up for the first time. The limit keeps that in check; the live data is
+      far below it.
+    -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="33554432" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VibeShift.Core\VibeShift.Core.csproj" />
+    <ProjectReference Include="..\VibeShift.Windows\VibeShift.Windows.csproj" />
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>windows</_Parameter1>
+    </AssemblyAttribute>
+    <InternalsVisibleTo Include="VibeShift.Tests" />
+  </ItemGroup>
+</Project>

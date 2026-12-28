@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shows what the driver supports, without installing or starting anything else. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>VibeShift.Probe</RootNamespace>
+    <AssemblyName>VibeShift.Probe</AssemblyName>
+    <AssemblyTitle>VibeShift probe</AssemblyTitle>
+    <RuntimeIdentifier Condition="'$(OS)' == 'Windows_NT' and '$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <PublishAot Condition="'$(PublishAot)' == ''">true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\VibeShift.Core\VibeShift.Core.csproj" />
+    <ProjectReference Include="..\..\src\VibeShift.Windows\VibeShift.Windows.csproj" />
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>windows</_Parameter1>
+    </AssemblyAttribute>
+    <InternalsVisibleTo Include="VibeShift.Tests" />
+  </ItemGroup>
+</Project>

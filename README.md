@@ -1,8 +1,10 @@
-# vibranceGUI
+# VibeShift
 
-Raises the digital vibrance of your NVIDIA GPU while a game has focus and puts it back when you leave. Each game has its own level, and by default only the display the game is on changes.
+More colour in your games, and only there.
 
-This is a fork of [juv/vibranceGUI](https://github.com/juv/vibranceGUI). The idea, the name and the code it grew from are the work of juv / juvlarN and the [contributors](https://github.com/juv/vibranceGUI/graphs/contributors) of the original.
+VibeShift raises the digital vibrance of your NVIDIA GPU while a game has focus and puts it back when you leave. Each game has its own level, and by default only the display the game is on changes.
+
+Made with love by Verix. Based on [vibranceGUI by juv](https://github.com/juv/vibranceGUI): the idea and the code it grew from are the work of juv / juvlarN and the [contributors](https://github.com/juv/vibranceGUI/graphs/contributors) of the original. VibeShift has a new code base, a new window and a name of its own, so please do not report its problems there.
 
 > **Status:** new. The tests pass on Windows, and on one PC with an RTX 5080 the probe has changed the level of two displays, read it back and restored it. It also works there on a display with HDR on. Other GPUs and drivers have not been tried so far. If you try it, please run the [probe](#probe) first.
 
@@ -18,11 +20,11 @@ The real window and the real tray card, with invented games. In use, each game h
 - Windows 10 or 11, x64
 - An NVIDIA GPU, with the display connected to it
 
-AMD is not supported any more. The original supports it, and its code is still in the history of this repository.
+AMD is not supported. If you need it, or a different resolution for each game, use the original.
 
 ## Download
 
-Take `vibranceGUI-win-x64.zip` from the [latest release](https://github.com/jcnnik/vibranceGUI/releases/latest), unpack all files into one folder and start `vibranceGUI.exe`. If you have the .NET 10 Desktop Runtime, the package with `needs-dotnet-10` in its name does the same and is much smaller. The files are not signed, so Windows SmartScreen may warn at the first start.
+Take `VibeShift-win-x64.zip` from the [latest release](https://github.com/jcnnik/VibeShift/releases/latest), unpack all files into one folder and start `VibeShift.exe`. If you have the .NET 10 Desktop Runtime, the package with `needs-dotnet-10` in its name does the same and is much smaller. The files are not signed, so Windows SmartScreen may warn at the first start.
 
 ### Updates
 
@@ -32,8 +34,8 @@ While the window or the tray card is open, it asks GitHub for the latest release
 
 Two programs share the work:
 
-- `vibranceGUI.Agent.exe` runs in the background with an icon next to the clock. It recognizes games and sets the level.
-- `vibranceGUI.exe` is the window, and also the small card that opens with a click on the tray icon. It is a separate program that ends when you close the window, so it uses nothing in the background. For the card it starts when the mouse gets to the tray icon, so that the card opens quickly. It then waits hidden, with about 110 MB, and ends a minute after you last used the card, or after ten seconds if you do not click. It talks to the agent through a local pipe that no other user can access.
+- `VibeShift.Agent.exe` runs in the background with an icon next to the clock. It recognizes games and sets the level.
+- `VibeShift.exe` is the window, and also the small card that opens with a click on the tray icon. It is a separate program that ends when you close the window, so it uses nothing in the background. For the card it starts when the mouse gets to the tray icon, so that the card opens quickly. It then waits hidden, with about 110 MB, and ends a minute after you last used the card, or after ten seconds if you do not click. It talks to the agent through a local pipe that no other user can access.
 
 The agent does not check anything at regular intervals. It sleeps until Windows reports that another window came to the front, that the displays changed, or that you clicked something. It writes to the driver only if a level really has to change. It reads from it at the start, after the displays changed or the PC woke up, when a game gets focus and right before every change. If the driver does not answer, it tries again a limited number of times.
 
@@ -45,9 +47,13 @@ Good to know:
 - A game that moves to another display is followed when you finish dragging it, when it gets focus again and once three seconds after it came to the front. Moving it later with Win+Shift+Arrow alone is not noticed.
 - Two games whose programs have the same file name cannot be told apart.
 
-Settings are in `%APPDATA%\vibranceGUI`. The settings of the original are taken over at the first start, and its files stay as they are. If the original is running, the window offers to close it. If Windows still starts the original, the window offers to start this version in its place.
+Settings are in `%APPDATA%\VibeShift`.
 
-## What changed since the original
+### Coming from vibranceGUI
+
+VibeShift takes over your games and levels at the first start, and the files of vibranceGUI stay as they are. Only one of the two can run at a time. If vibranceGUI is running, the window offers to close it. If Windows still starts vibranceGUI, the window offers to start VibeShift in its place. Versions 3.0.0 and 3.0.1 in this repository are VibeShift under its first name.
+
+## What is different from vibranceGUI
 
 - .NET 10 and x64 instead of .NET Framework 4.0 and x86
 - Talks to `nvapi64.dll` of the installed driver directly, instead of through a DLL without source code
@@ -55,7 +61,7 @@ Settings are in `%APPDATA%\vibranceGUI`. The settings of the original are taken 
 - Works on PCs that have an AMD and an NVIDIA driver installed
 - Restores each display separately, and also after a crash
 - A new window that shows a comparison of the desktop and the game level, and a card at the tray icon, see [DESIGN.md](DESIGN.md)
-- No changes of resolution, gamma, brightness or contrast any more
+- No AMD, and no changes of resolution, gamma, brightness or contrast
 
 ## Anti-cheat
 
@@ -71,16 +77,16 @@ It does not
 - install a driver or a service, or ask for administrator rights,
 - hide what it is: no packer, no obfuscation.
 
-A [test](tests/VibranceGui.Tests/SourceTests.cs) looks for the functions that would break these rules.
+A [test](tests/VibeShift.Tests/SourceTests.cs) looks for the functions that would break these rules.
 
 ## Probe
 
-`vibranceGUI.Probe.exe` shows what your driver supports. It changes nothing unless you ask for it. If you do, vibranceGUI must not be running at the same time.
+`VibeShift.Probe.exe` shows what your driver supports. It changes nothing unless you ask for it. If you do, VibeShift must not be running at the same time.
 
 ```powershell
-vibranceGUI.Probe                    # displays, HDR and vibrance range
-vibranceGUI.Probe --test             # one step up, read it back, restore
-vibranceGUI.Probe --hold 100 10      # 100 percent for 10 seconds, to judge by eye
+VibeShift.Probe                    # displays, HDR and vibrance range
+VibeShift.Probe --test             # one step up, read it back, restore
+VibeShift.Probe --hold 100 10      # 100 percent for 10 seconds, to judge by eye
 ```
 
 The last one is there for HDR. It works on the one HDR monitor that was tried. Elsewhere the driver could accept a level in HDR without changing the picture, and only your eyes can tell. Results are welcome as an issue.
@@ -92,21 +98,21 @@ If a level has no effect at all, see whether "Override to reference mode" is swi
 You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The agent and the probe are compiled to native code, which also takes the C++ build tools of Visual Studio.
 
 ```powershell
-dotnet run --project tests/VibranceGui.Tests                      # tests
-dotnet publish src/VibranceGui.Agent -c Release -r win-x64 -o out
-dotnet publish src/VibranceGui.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out
+dotnet run --project tests/VibeShift.Tests                      # tests
+dotnet publish src/VibeShift.Agent -c Release -r win-x64 -o out
+dotnet publish src/VibeShift.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out
 ```
 
-Everything but the window also compiles on Linux. The tests run there too; those that need Windows are skipped. `tests/VibranceGui.App.Snapshots` opens the real window with invented data and saves a picture of every state, for which it needs Windows.
+Everything but the window also compiles on Linux. The tests run there too; those that need Windows are skipped. `tests/VibeShift.App.Snapshots` opens the real window with invented data and saves a picture of every state, for which it needs Windows.
 
 | Folder | Content |
 | --- | --- |
-| `src/VibranceGui.Core` | All decisions: settings, which display gets which level, answers to the window |
-| `src/VibranceGui.Windows` | Driver, focus changes, displays, pipe |
-| `src/VibranceGui.Agent` | The background process: message loop and tray icon |
-| `src/VibranceGui.App` | The window and the tray card |
-| `src/VibranceGui.Ipc` | What agent and window say to each other |
-| `tools/VibranceGui.Probe` | The probe |
+| `src/VibeShift.Core` | All decisions: settings, which display gets which level, answers to the window |
+| `src/VibeShift.Windows` | Driver, focus changes, displays, pipe |
+| `src/VibeShift.Agent` | The background process: message loop and tray icon |
+| `src/VibeShift.App` | The window and the tray card |
+| `src/VibeShift.Ipc` | What agent and window say to each other |
+| `tools/VibeShift.Probe` | The probe |
 
 ### Measuring the background process
 
@@ -118,7 +124,7 @@ This compares memory, CPU time and context switches of the running agent over on
 
 ## Licence
 
-The fonts Instrument Sans and Tilt Neon in `src/VibranceGui.App/Assets/Fonts` are under the SIL Open Font License, see the files next to them. The picture of the street and the icon were made for this project.
+The fonts Instrument Sans and Tilt Neon in `src/VibeShift.App/Assets/Fonts` are under the SIL Open Font License, see the files next to them. The picture of the street and the icon were made for this project.
 
 The original repository does not contain a licence. Its authors therefore keep all rights to their code. GitHub's terms allow everyone to look at it and to fork it on GitHub, but they do not grant the right to publish modified versions elsewhere. A fork cannot change that, so this repository has no licence file either.
 

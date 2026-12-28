@@ -1,6 +1,6 @@
 ---
 version: 2
-name: vibranceGUI
+name: VibeShift
 description: |
   A small Windows utility that makes games look more vivid. The window is a street at night. Its neon signs show what more colour does to a picture, and the level itself is a neon sign as well. Everything around them is calm. Dark only.
 
@@ -36,7 +36,7 @@ sizes:
   scale: 51 tubes, 7 wide, 14 to 76 high (tray card 4 wide, 8 to 46 high)
 ---
 
-# vibranceGUI
+# VibeShift
 
 ## Idea
 
@@ -47,7 +47,7 @@ The user cannot judge a number like "70 %". So the window shows it: the street h
 - Each game has two colours, a main one and a second one. They come from its icon, see `PictureMath.Accents`. Games without a colourful icon get a fixed pair that depends on their name.
 - The main colour is used for the light of the number, the end of the scale, the selected tile and switches. The logo keeps its own colours: a V, grey for the desktop on the left and orange to violet for the game on the right. The scale starts with the second colour.
 - State is never shown by colour alone. A paused window says "Paused", a running game says "Running now".
-- Text has a contrast of at least 4.5 : 1. `tests/VibranceGui.App.Tests` checks it.
+- Text has a contrast of at least 4.5 : 1. `tests/VibeShift.App.Tests` checks it.
 
 ## The picture
 

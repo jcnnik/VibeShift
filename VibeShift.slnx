@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VibeShift.Agent/VibeShift.Agent.csproj" />
+    <Project Path="src/VibeShift.App/VibeShift.App.csproj" />
+    <Project Path="src/VibeShift.Core/VibeShift.Core.csproj" />
+    <Project Path="src/VibeShift.Ipc/VibeShift.Ipc.csproj" />
+    <Project Path="src/VibeShift.Windows/VibeShift.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VibeShift.App.Snapshots/VibeShift.App.Snapshots.csproj" />
+    <Project Path="tests/VibeShift.App.Tests/VibeShift.App.Tests.csproj" />
+    <Project Path="tests/VibeShift.Tests/VibeShift.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/VibeShift.Probe/VibeShift.Probe.csproj" />
+  </Folder>
+</Solution>
