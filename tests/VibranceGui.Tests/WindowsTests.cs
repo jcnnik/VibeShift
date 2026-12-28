@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 using VibranceGui.Core;
 using VibranceGui.Ipc;
 using VibranceGui.Windows;
@@ -119,6 +120,39 @@ internal static class WindowsSmokeTests
         if (NativeLibrary.TryLoad("nvapi64.dll", out _)) throw new Skipped("there is an NVIDIA driver");
         using var backend = new NvidiaBackend();
         Check.True(Check.Throws<NotSupportedException>(() => backend.GetDisplays()).Message.Contains("nvapi64.dll"));
+    }
+
+    [Test]
+    private static void An_autostart_entry_that_was_switched_off_is_recognized()
+    {
+        Check.True(Autostart.IsSwitchedOff([3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8]));
+        foreach (byte[]? on in new[] { null, [], [2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], new byte[] { 6 } }) Check.True(!Autostart.IsSwitchedOff(on));
+    }
+
+    [Test]
+    private static void Switching_autostart_on_overrides_the_task_manager()
+    {
+        Check.NeedsWindows();
+        string root = @"Software\vibranceGUI-test-" + Guid.NewGuid().ToString("N");
+        try
+        {
+            var autostart = new Autostart(@"C:\v\vibranceGUI.Agent.exe", root);
+            Check.True(!autostart.IsEnabled);
+            autostart.Set(true);
+            Check.True(autostart.IsEnabled);
+            using (var approval = Registry.CurrentUser.CreateSubKey(root + @"\Explorer\StartupApproved\Run"))
+                approval.SetValue("vibranceGUI", new byte[] { 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 });
+            Check.True(!autostart.IsEnabled);
+            autostart.Set(true);
+            Check.True(autostart.IsEnabled);
+            autostart.Set(false);
+            autostart.Set(false);
+            Check.True(!autostart.IsEnabled);
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
+        }
     }
 
     [Test]
