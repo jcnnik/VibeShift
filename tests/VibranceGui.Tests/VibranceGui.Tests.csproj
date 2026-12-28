@@ -12,6 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\VibranceGui.Core\VibranceGui.Core.csproj" />
     <ProjectReference Include="..\..\src\VibranceGui.Agent\VibranceGui.Agent.csproj" />
+    <ProjectReference Include="..\..\tools\VibranceGui.Probe\VibranceGui.Probe.csproj" />
     <ProjectReference Include="..\..\src\VibranceGui.Windows\VibranceGui.Windows.csproj" />
   </ItemGroup>
 </Project>
