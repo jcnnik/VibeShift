@@ -409,7 +409,7 @@ internal sealed partial class MainWindow : Window
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         RefreshLevel(); // Only now it is known which display the window is on.
-        if (Drawing.MayMove) Darkness.BeginAnimation(OpacityProperty, new DoubleAnimation(0.9, 0, TimeSpan.FromMilliseconds(300)) { FillBehavior = FillBehavior.Stop });
+        if (Drawing.MayMove) Darkness.BeginAnimation(OpacityProperty, new DoubleAnimation(0.9, 0, TimeSpan.FromMilliseconds(150)) { FillBehavior = FillBehavior.Stop });
     }
 
     protected override void OnActivated(EventArgs e)

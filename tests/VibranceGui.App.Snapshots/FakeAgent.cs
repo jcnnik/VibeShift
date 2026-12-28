@@ -56,7 +56,7 @@ internal sealed class FakeAgent(AgentState state) : IAgentLink
             Profiles = [.. all.Take(games).Select((g, i) => new Profile { Id = (i + 1).ToString(), Name = g.Name, ExeName = g.Exe, Level = g.Level })],
             Displays =
             [
-                new() { Id = "a", DeviceName = @"\\.\DISPLAY1", FriendlyName = "MAG 272QP X24", Primary = true, Hdr = false, SupportsVibrance = true },
+                new() { Id = "a", DeviceName = @"\\.\DISPLAY1", FriendlyName = "MAG 272QP X24", Primary = true, Hdr = true, SupportsVibrance = true },
                 new() { Id = "b", DeviceName = @"\\.\DISPLAY2", FriendlyName = "EV2760", Hdr = false, SupportsVibrance = true },
             ],
         };

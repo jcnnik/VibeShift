@@ -11,9 +11,12 @@ public partial class App : Application
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
-        if (e.Args is ["--card", var x, var y] && int.TryParse(x, out int left) && int.TryParse(y, out int top))
+        if (e.Args is ["--card"])
         {
-            await OpenCardAsync(new CardWindow(left, top));
+            // The agent does this when the mouse gets to the tray icon, so most of the work is done before the click.
+            var card = new CardWindow();
+            MainWindow = card;
+            card.Prepare();
             return;
         }
 
@@ -27,19 +30,6 @@ public partial class App : Application
         slow.Stop();
         if (!stay) Shutdown();
         else if (!closed) window.Show();
-    }
-
-    /// <summary>The agent starts this program with "--card" and the place of the click on the tray icon.</summary>
-    private async Task OpenCardAsync(CardWindow card)
-    {
-        MainWindow = card;
-        if (await card.ConnectAsync())
-        {
-            card.Show();
-            return;
-        }
-        CardWindow.StartWindow(); // It has the room to explain what is wrong.
-        Shutdown();
     }
 
     private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)

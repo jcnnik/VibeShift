@@ -48,7 +48,7 @@ internal sealed partial class MainWindow
         Show(SheetLayer, true);
         RefreshSheet();
         SheetOffset.BeginAnimation(TranslateTransform.XProperty, slide
-            ? new DoubleAnimation(Sheet.Width + 24, 0, TimeSpan.FromMilliseconds(280)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
+            ? new DoubleAnimation(Sheet.Width + 24, 0, TimeSpan.FromMilliseconds(160)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } }
             : null);
         // Only visible elements can take the focus, and this one becomes visible with the next layout.
         Dispatcher.BeginInvoke(() => (sheet == AddSheet ? (UIElement)SearchBox : SheetClose).Focus(), System.Windows.Threading.DispatcherPriority.Input);
@@ -184,14 +184,13 @@ internal sealed partial class MainWindow
         DisplayList.Children.Clear();
         foreach (var display in state.Displays)
         {
-            string note = !display.SupportsVibrance ? "vibrance not available"
-                : display.Hdr switch { true => "HDR on, vibrance may have no effect", false => "HDR off", null => "ready" };
-            var right = new TextBlock { Text = display.Primary ? $"main display, {note}" : note, VerticalAlignment = VerticalAlignment.Center };
-            right.SetResourceReference(TextBlock.ForegroundProperty, "Mute");
-            var row = new DockPanel { Height = 36 };
-            DockPanel.SetDock(right, System.Windows.Controls.Dock.Right);
-            row.Children.Add(right);
-            row.Children.Add(new TextBlock { Text = display.FriendlyName, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+            string note = !display.SupportsVibrance ? "Vibrance not available"
+                : display.Hdr switch { true => "HDR on, vibrance may have no effect", false => "HDR off", null => "Ready" };
+            var below = new TextBlock { Text = display.Primary ? $"Main display. {note}" : note, Margin = new Thickness(0, 2, 0, 0) };
+            below.SetResourceReference(StyleProperty, "Quiet");
+            var row = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };
+            row.Children.Add(new TextBlock { Text = display.FriendlyName, TextTrimming = TextTrimming.CharacterEllipsis });
+            row.Children.Add(below);
             DisplayList.Children.Add(row);
         }
     }

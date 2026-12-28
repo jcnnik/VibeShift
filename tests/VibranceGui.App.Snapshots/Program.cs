@@ -125,24 +125,38 @@ internal static class Program
     private static void Card()
     {
         var agent = new FakeAgent(FakeAgent.Example(4));
-        var card = new CardWindow(1, 1) { ListRunning = () => Running };
+        var card = new CardWindow { ListRunning = () => Running };
         card.Attach(agent, agent.State);
         card.KeepOpenForTest = true;
-        card.Show();
+        card.OpenAt(1, 1);
         Save(card, "card");
         object icon = card.Badge.Content;
         card.Scale.RaiseMovedForTest(70);
         Settle();
         Expect(agent.State.Profiles[0].Level == 70, "the slider of the card did not reach the agent");
         Expect(ReferenceEquals(icon, card.Badge.Content), "the slider must not replace the icon, which would flicker");
-        card.ListButton.IsChecked = true;
-        Click(card.ListButton);
+        bool scrollBar = false;
+        card.ListArea.LayoutUpdated += (_, _) => scrollBar |= card.ListArea.ComputedVerticalScrollBarVisibility == Visibility.Visible;
+        foreach (bool open in new[] { true, false, true })
+        {
+            card.ListButton.IsChecked = open;
+            Click(card.ListButton);
+            Expect(card.ListArea.ActualHeight > 0 == open, "open and close the list");
+        }
+        Expect(!scrollBar, "a short list must not show a scroll bar, not even while it moves");
         Click((Button)card.Games.Children[2]);
         Expect(card.GameName.Text == "Marvel Rivals", "select in the card");
         Save(card, "card-list");
         Click(card.PauseButton);
         Expect(agent.State.Paused, "pause in the card");
         Save(card, "card-paused");
+        card.HideCard();
+        Settle();
+        Expect(!card.IsVisible, "hide the card");
+        card.Attach(agent, agent.State);
+        card.OpenAt(1, 1);
+        Settle();
+        Expect(card.IsVisible && card.Root.IsVisible && card.ListArea.ActualHeight == 0 && card.ListButton.IsChecked == false, "the card comes back with a closed list");
         card.Close();
     }
 
