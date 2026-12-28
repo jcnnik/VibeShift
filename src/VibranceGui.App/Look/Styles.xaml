@@ -198,11 +198,6 @@
                     <Border Background="Transparent" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
                         <DockPanel>
                             <Grid DockPanel.Dock="Right" Width="42" Height="24" VerticalAlignment="Center">
-                                <Border x:Name="Glow" CornerRadius="12" Background="{DynamicResource Accent}" Visibility="Collapsed">
-                                    <Border.Effect>
-                                        <BlurEffect Radius="16" />
-                                    </Border.Effect>
-                                </Border>
                                 <Border x:Name="Track" CornerRadius="12" Background="{DynamicResource Off}">
                                     <Ellipse x:Name="Knob" Width="18" Height="18" Margin="3,0" HorizontalAlignment="Left" Fill="White" />
                                 </Border>
@@ -215,7 +210,6 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Glow" Property="Visibility" Value="Visible" />
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource Accent}" />
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                         </Trigger>

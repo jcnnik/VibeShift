@@ -2,22 +2,17 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:app="clr-namespace:VibranceGui.App"
-        Title="vibranceGUI card" Width="460" Height="800" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" ShowInTaskbar="False"
+        Title="vibranceGUI card" Width="428" Height="800" WindowStyle="None" ResizeMode="NoResize" AllowsTransparency="True" ShowInTaskbar="False"
         Background="Transparent" Foreground="{DynamicResource Ink}" FontFamily="{StaticResource AppFont}" FontSize="15" UseLayoutRounding="True">
 
-    <!-- The margin is room for the light around the card. Clicks go through it. -->
-    <Grid x:Name="Root" Margin="44" VerticalAlignment="Bottom">
+    <!-- The margin is room for the shadow around the card. Clicks go through it. -->
+    <Grid x:Name="Root" Margin="28" VerticalAlignment="Bottom">
         <Grid.RenderTransform>
             <TranslateTransform x:Name="Rise" />
         </Grid.RenderTransform>
-        <Border CornerRadius="16" Background="#8C000000">
+        <Border CornerRadius="16" Background="#73000000" Margin="0,4,0,-4">
             <Border.Effect>
-                <BlurEffect Radius="40" />
-            </Border.Effect>
-        </Border>
-        <Border CornerRadius="16" Background="{DynamicResource Accent}" x:Name="Halo" Opacity="0.3">
-            <Border.Effect>
-                <BlurEffect Radius="44" />
+                <BlurEffect Radius="22" />
             </Border.Effect>
         </Border>
 
@@ -32,7 +27,6 @@
                             </LinearGradientBrush>
                         </Grid.OpacityMask>
                         <app:StreetPicture x:Name="Street" Area="-70,-112,560,370" />
-                        <app:Rain x:Name="Drops" Near="False" FramesPerSecond="30" Opacity="0.5" />
                         <Rectangle>
                             <Rectangle.Fill>
                                 <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
@@ -63,9 +57,9 @@
                     <TextBlock x:Name="Unchanged" Text="Unchanged" FontFamily="{StaticResource NeonFont}" FontSize="30" Foreground="{DynamicResource Mute}" Margin="18,0,0,14" HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed" />
                 </Grid>
 
-                <app:LevelScale x:Name="Scale" Height="46" Low="8" TubeWidth="4" Reflection="18" Margin="18,2,18,0" FocusVisualStyle="{StaticResource Focus}" Moved="OnLevelMoved" />
+                <app:LevelScale x:Name="Scale" Height="46" Low="8" TubeWidth="4" Margin="18,2,18,0" FocusVisualStyle="{StaticResource Focus}" Moved="OnLevelMoved" />
 
-                <ToggleButton x:Name="ListButton" Style="{StaticResource RowButton}" Height="44" Margin="8,25,8,8" Click="OnList" HorizontalContentAlignment="Stretch" AutomationProperties.Name="All games">
+                <ToggleButton x:Name="ListButton" Style="{StaticResource RowButton}" Height="44" Margin="8,14,8,8" Click="OnList" HorizontalContentAlignment="Stretch" AutomationProperties.Name="All games">
                     <DockPanel Width="332">
                         <Path x:Name="Chevron" DockPanel.Dock="Right" Data="M2.5,9 L7,4.5 L11.5,9" Stroke="{DynamicResource Ink}" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="14" Height="14" RenderTransformOrigin="0.5,0.5">
                             <Path.RenderTransform>

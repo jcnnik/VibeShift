@@ -7,7 +7,7 @@ This is a fork of [juv/vibranceGUI](https://github.com/juv/vibranceGUI). The ide
 > **Status:** in development. There is no release yet. The tests pass on Windows, and the probe has found the displays of one PC with an RTX 5080. Changing the level of a real display has not been tried so far. If you try it, please run the [probe](#probe) first.
 
 <p>
-  <img src="docs/design/window.png" width="66%" alt="The window: a neon street in the rain, split into the desktop and the game level, above a number and a scale from 50 to 100 percent">
+  <img src="docs/design/window.png" width="66%" alt="The window: a neon street at night, split into the desktop and the game level, above a number and a scale from 50 to 100 percent">
   <img src="docs/design/card-list.png" width="32%" alt="The tray card with the list of games unfolded">
 </p>
 

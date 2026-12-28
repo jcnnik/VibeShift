@@ -20,7 +20,7 @@ namespace VibranceGui.App;
 /// </summary>
 internal sealed partial class CardWindow : Window
 {
-    private const double Edge = 12, Glow = 44, RowHeight = 46, MostRows = 6.5;
+    private const double Edge = 12, Shadow = 28, RowHeight = 46, MostRows = 6.5;
 
     private readonly Session _session;
     private readonly int _x, _y;
@@ -81,7 +81,12 @@ internal sealed partial class CardWindow : Window
         PauseButton.ToolTip = pause;
         AutomationProperties.SetName(PauseButton, pause);
         Symbols.ShowPause(PauseSymbol, state.Paused);
-        Badge.Content = GameLook.Of(_session.Selected).Badge(34);
+        var look = GameLook.Of(_session.Selected);
+        if (!look.Equals(Badge.Tag)) // The agent reports every step of the slider, and a new icon each time would flicker.
+        {
+            Badge.Tag = look;
+            Badge.Content = look.Badge(34);
+        }
         FillGames(state);
         RefreshLevel();
     }
@@ -111,7 +116,6 @@ internal sealed partial class CardWindow : Window
         int shownAt = state.Displays.FirstOrDefault(d => d.Primary)?.Level ?? state.DesktopLevel ?? Level.Min;
         Street.Glide(StreetPicture.RightFactorProperty, state.Paused || profile is null ? 1 : PictureMath.Relative(level, shownAt), Scale.IsDragging || !IsLoaded ? 0 : 450);
         Dim.Glide(OpacityProperty, state.Paused ? 0.45 : 0);
-        Halo.Glide(OpacityProperty, lit ? 0.3 : 0);
     }
 
     private void FillGames(AgentState state)
@@ -141,10 +145,10 @@ internal sealed partial class CardWindow : Window
         row.SetResourceReference(StyleProperty, "RowButton");
         row.Height = RowHeight - 2;
         bool selected = profile?.Id == _session.SelectedId;
-        if (selected) row.Background = new LinearGradientBrush(Color.FromArgb(0x4d, look.Main.R, look.Main.G, look.Main.B), Color.FromArgb(0x1c, look.Main.R, look.Main.G, look.Main.B), 0).Frozen();
+        if (selected) row.Background = Drawing.Brush(look.Main, 0.16);
         AutomationProperties.SetName(row, name);
         AutomationProperties.SetItemStatus(row, selected ? "selected" : "");
-        row.Click += (_, _) => { if (_session.Select(profile?.Id)) Number.Flicker(); };
+        row.Click += (_, _) => { if (_session.Select(profile?.Id)) Number.FadeIn(); };
         return row;
     }
 
@@ -152,7 +156,7 @@ internal sealed partial class CardWindow : Window
 
     private async void OnPause(object sender, RoutedEventArgs e)
     {
-        if (await _session.SendAsync(l => l.SetPausedAsync(_session.State?.Paused != true))) Number.Flicker();
+        if (await _session.SendAsync(l => l.SetPausedAsync(_session.State?.Paused != true))) Number.FadeIn();
     }
 
     private void OnList(object sender, RoutedEventArgs e)
@@ -179,14 +183,11 @@ internal sealed partial class CardWindow : Window
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
-        Drops.Falling = WindowSettings.Rain;
-        Visibility(Drops, WindowSettings.Rain && Drawing.MayMove);
         Activate();
         Scale.Focus();
         if (!Drawing.MayMove) return;
         Root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)) { FillBehavior = FillBehavior.Stop });
         Rise.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(Root.VerticalAlignment == VerticalAlignment.Bottom ? 26 : -26, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-        Number.Flicker();
     }
 
     protected override void OnDeactivated(EventArgs e)
@@ -214,9 +215,9 @@ internal sealed partial class CardWindow : Window
         bool top = _y < (monitor.Top + monitor.Bottom) / 2;
         Root.VerticalAlignment = top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
 
-        double card = Face.Width, width = card + 2 * Glow, height = Math.Min(800, workHeight - 2 * Edge + 2 * Glow);
-        double left = Math.Clamp(_x / scale - card / 2, monitor.WorkLeft / scale + Edge, Math.Max(monitor.WorkLeft / scale + Edge, monitor.WorkRight / scale - Edge - card)) - Glow;
-        double y = top ? monitor.WorkTop / scale + Edge - Glow : monitor.WorkBottom / scale - Edge + Glow - height;
+        double card = Face.Width, width = card + 2 * Shadow, height = Math.Min(800, workHeight - 2 * Edge + 2 * Shadow);
+        double left = Math.Clamp(_x / scale - card / 2, monitor.WorkLeft / scale + Edge, Math.Max(monitor.WorkLeft / scale + Edge, monitor.WorkRight / scale - Edge - card)) - Shadow;
+        double y = top ? monitor.WorkTop / scale + Edge - Shadow : monitor.WorkBottom / scale - Edge + Shadow - height;
         SetWindowPos(window, 0, (int)(left * scale), (int)(y * scale), (int)Math.Ceiling(width * scale), (int)Math.Ceiling(height * scale), keepOrder | stayInactive);
     }
 

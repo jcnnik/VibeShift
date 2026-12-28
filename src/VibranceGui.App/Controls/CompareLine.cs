@@ -18,7 +18,6 @@ internal sealed class CompareLine : RangeBase
     private static readonly Brush Dark = Drawing.Brush(Color.FromArgb(0xC8, 12, 10, 26));
     private static readonly Brush LineFill = Fade(Colors.White);
 
-    private Color _colour;
     private string _left = "", _right = "";
 
     public CompareLine()
@@ -36,22 +35,18 @@ internal sealed class CompareLine : RangeBase
     public double Position => ActualWidth * Value / 100;
 
     /// <param name="left">What the left side shows. Visible only while the mouse is on the line.</param>
-    public void Show(Color colour, string left, string right)
+    public void Show(string left, string right)
     {
-        (_colour, _left, _right) = (colour, left, right);
+        (_left, _right) = (left, right);
         InvalidateVisual();
     }
 
     protected override void OnRender(DrawingContext context)
     {
         double x = Math.Round(Position);
-        for (int i = 1; i <= 4; i++) context.DrawRectangle(Fade(Color.FromArgb(34, _colour.R, _colour.G, _colour.B)), null, new Rect(x - 1 - i * 2, 0, 2 + i * 4, ActualHeight));
         context.DrawRectangle(LineFill, null, new Rect(x - 1, 0, 2, ActualHeight));
 
         var middle = new Point(x, HandleY);
-        var halo = new RadialGradientBrush(Color.FromArgb(0xB0, _colour.R, _colour.G, _colour.B), Color.FromArgb(0, _colour.R, _colour.G, _colour.B)) { GradientOrigin = new Point(0.5, 0.5) };
-        halo.GradientStops[0].Offset = 0.5;
-        context.DrawEllipse(halo.Frozen(), null, middle, 38, 38);
         context.DrawEllipse(Dark, White, middle, 19.25, 19.25);
         context.PushTransform(new TranslateTransform(middle.X, middle.Y));
         context.DrawGeometry(null, Arrow, Arrows);

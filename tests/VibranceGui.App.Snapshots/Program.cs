@@ -130,9 +130,11 @@ internal static class Program
         card.KeepOpenForTest = true;
         card.Show();
         Save(card, "card");
+        object icon = card.Badge.Content;
         card.Scale.RaiseMovedForTest(70);
         Settle();
         Expect(agent.State.Profiles[0].Level == 70, "the slider of the card did not reach the agent");
+        Expect(ReferenceEquals(icon, card.Badge.Content), "the slider must not replace the icon, which would flicker");
         card.ListButton.IsChecked = true;
         Click(card.ListButton);
         Click((Button)card.Games.Children[2]);

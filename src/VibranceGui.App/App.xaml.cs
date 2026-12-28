@@ -11,7 +11,6 @@ public partial class App : Application
     {
         base.OnStartup(e);
         DispatcherUnhandledException += OnUnhandled;
-        WindowSettings.Load();
         if (e.Args is ["--card", var x, var y] && int.TryParse(x, out int left) && int.TryParse(y, out int top))
         {
             await OpenCardAsync(new CardWindow(left, top));
