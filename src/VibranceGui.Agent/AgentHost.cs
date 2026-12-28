@@ -255,7 +255,7 @@ internal sealed unsafe class AgentHost : IHotkey
         var state = _core.Controller.State;
         if (state.Error is not null) return state.Error;
         if (_core.Paused) return "Paused";
-        return state.Game is { } game ? $"{game.DisplayName} at {game.Level}%" : "Waiting for a game";
+        return state.Game is { } game ? $"{game.DisplayName} at {Level.Shown(game.Level)}%" : "Waiting for a game";
     }
 
     private void OpenWindow()

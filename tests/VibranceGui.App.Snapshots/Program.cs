@@ -59,6 +59,7 @@ internal static class Program
         var agent = new FakeAgent(FakeAgent.Example(4));
         var window = Open(agent);
         Expect(window.GameName.Text == "VALORANT" && window.GameNote.Text == "Running now", $"{window.GameName.Text} {window.GameNote.Text}");
+        Expect(window.Tiles.Children.OfType<Button>().Take(2).Select(t => ((TextBlock)((Grid)((StackPanel)((Border)t.Content).Child).Children[0]).Children[1]).Text).SequenceEqual(["0", "70"]), "0 is the normal picture");
         Save(window, "window");
 
         window.Scale.RaiseMovedForTest(92);

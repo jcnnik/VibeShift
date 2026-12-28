@@ -305,6 +305,10 @@ internal static class AgentTests
     }
 
     [Test]
+    private static void The_user_sees_levels_from_0_to_100() =>
+        Check.Equal((0, 50, 70, 100), (Level.Shown(50), Level.Shown(75), Level.Shown(85), Level.Shown(100)));
+
+    [Test]
     private static void A_failing_registry_is_an_answer_and_not_a_crash()
     {
         using var rig = new AgentRig();

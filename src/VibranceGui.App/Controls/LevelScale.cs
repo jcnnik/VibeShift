@@ -3,10 +3,11 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using VibranceGui.Ipc;
 
 namespace VibranceGui.App;
 
-/// <summary>A slider made of 51 tubes, one per percent. They light up to the level.</summary>
+/// <summary>A slider made of 51 tubes, one per level. They light up to the level.</summary>
 internal sealed class LevelScale : RangeBase
 {
     private static readonly Brush Dark = Drawing.Brush(Colors.White, 0.15);
@@ -177,13 +178,13 @@ internal sealed class LevelScale : RangeBase
         void System.Windows.Automation.Provider.IRangeValueProvider.SetValue(double value)
         {
             if (!Owner.IsEnabled) throw new System.Windows.Automation.ElementNotEnabledException();
-            ((LevelScale)Owner).MoveTo(value);
+            ((LevelScale)Owner).MoveTo(Level.Min + value / Level.Shown(Level.Min + 1));
         }
-        double System.Windows.Automation.Provider.IRangeValueProvider.Value => ((LevelScale)Owner).Value;
+        double System.Windows.Automation.Provider.IRangeValueProvider.Value => Level.Shown((int)((LevelScale)Owner).Value);
         bool System.Windows.Automation.Provider.IRangeValueProvider.IsReadOnly => !Owner.IsEnabled;
-        double System.Windows.Automation.Provider.IRangeValueProvider.Minimum => ((LevelScale)Owner).Minimum;
-        double System.Windows.Automation.Provider.IRangeValueProvider.Maximum => ((LevelScale)Owner).Maximum;
-        double System.Windows.Automation.Provider.IRangeValueProvider.LargeChange => ((LevelScale)Owner).LargeChange;
-        double System.Windows.Automation.Provider.IRangeValueProvider.SmallChange => ((LevelScale)Owner).SmallChange;
+        double System.Windows.Automation.Provider.IRangeValueProvider.Minimum => Level.Shown(Level.Min);
+        double System.Windows.Automation.Provider.IRangeValueProvider.Maximum => Level.Shown(Level.Max);
+        double System.Windows.Automation.Provider.IRangeValueProvider.LargeChange => 10;
+        double System.Windows.Automation.Provider.IRangeValueProvider.SmallChange => 2;
     }
 }

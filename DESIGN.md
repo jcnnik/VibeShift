@@ -40,7 +40,7 @@ sizes:
 
 ## Idea
 
-The user cannot judge a number like "85 %". So the window shows it: the street has the colours of the desktop on the left of the line and those of the game on the right. While paused, the lights are off.
+The user cannot judge a number like "70 %". So the window shows it: the street has the colours of the desktop on the left of the line and those of the game on the right. While paused, the lights are off.
 
 ## Colour
 
@@ -76,6 +76,7 @@ A left click on the tray icon opens it, a right click shows the menu. It has the
 
 ## Words
 
+- Levels go from 0 % (the normal picture) to 100 %. The scale of NVIDIA, which starts at 50 %, stays inside of the program and in the probe.
 - English, sentence case, no exclamation marks.
 - Say what happens: "Only on the game's display", not "Affect primary monitor only".
 - Errors name the cause and the next step.

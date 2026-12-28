@@ -7,7 +7,7 @@ This is a fork of [juv/vibranceGUI](https://github.com/juv/vibranceGUI). The ide
 > **Status:** new. The tests pass on Windows, and on one PC with an RTX 5080 the probe has changed the level of two displays, read it back and restored it. It also works there on a display with HDR on. Other GPUs and drivers have not been tried so far. If you try it, please run the [probe](#probe) first.
 
 <p>
-  <img src="docs/design/window.png" width="66%" alt="The window: a neon street at night, split into the desktop and the game level, above a number and a scale from 50 to 100 percent">
+  <img src="docs/design/window.png" width="66%" alt="The window: a neon street at night, split into the desktop and the game level, above a number and a scale from 0 to 100 percent">
   <img src="docs/design/card-list.png" width="32%" alt="The tray card with the list of games unfolded">
 </p>
 
@@ -39,6 +39,7 @@ The agent does not check anything at regular intervals. It sleeps until Windows 
 
 Good to know:
 
+- 0% is the normal picture and 100% is as much colour as the driver can add. The NVIDIA Control Panel, the original vibranceGUI and the probe call the same two points 50% and 100%, so 50% here is 75% there.
 - Without a fixed desktop level, each display goes back to exactly what it had before the game.
 - If the agent is killed while a game is active, it repairs the level at its next start.
 - A game that moves to another display is followed when you finish dragging it or when it gets focus again. Moving it with Win+Shift+Arrow alone is not noticed.

@@ -186,7 +186,7 @@ internal sealed partial class MainWindow : Window
         if (!Scale.IsDragging) Scale.Value = level;
         Scale.Show(look.Main, look.Second, lit);
         AutomationProperties.SetName(Scale, $"Vibrance for {profile?.DisplayName ?? "the desktop"}");
-        if (_tileLevels.TryGetValue(profile?.Id ?? "", out var tile)) tile.Text = untouched ? "" : level.ToString();
+        if (_tileLevels.TryGetValue(profile?.Id ?? "", out var tile)) tile.Text = untouched ? "" : Level.Shown(level).ToString();
 
         Show(KeepDesktop, profile is null);
         Show(OnlyGameDisplay, profile is not null);
@@ -233,8 +233,8 @@ internal sealed partial class MainWindow : Window
             int selected = _session.SelectedId is null ? 0 : 1 + state.Profiles.ToList().FindIndex(p => p.Id == _session.SelectedId);
             Dispatcher.BeginInvoke(() => ScrollTo(selected), DispatcherPriority.Loaded);
         });
-        foreach (var profile in state.Profiles) _tileLevels[profile.Id].Text = profile.Level.ToString();
-        _tileLevels[""].Text = state.DesktopLevel?.ToString() ?? "";
+        foreach (var profile in state.Profiles) _tileLevels[profile.Id].Text = Level.Shown(profile.Level).ToString();
+        _tileLevels[""].Text = state.DesktopLevel is int desktop ? Level.Shown(desktop).ToString() : "";
     }
 
     private Button Tile(Profile? profile)

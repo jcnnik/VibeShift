@@ -1,8 +1,9 @@
 **New**
 
-- A new logo: a V that is grey on the left, like the desktop, and colourful on the right, like the game.
+- Levels now go from 0% to 100%. 0% is the normal picture, 100% is as much colour as the driver can add. Before, the scale started at 50%, like the one of NVIDIA.
+- Your levels stay as strong as they were, only the numbers are different: 75% is now 50%, and 85% is now 70%.
 
-If you have version 3.0.0, click "Update" in the window.
+If you have an older version, click "Update" in the window.
 
 **Which file for a new installation?**
 

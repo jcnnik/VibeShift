@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
+using VibranceGui.Ipc;
 
 namespace VibranceGui.App;
 
@@ -33,7 +34,7 @@ internal sealed class NeonNumber : FrameworkElement
     /// <param name="lit">False looks like a sign without power.</param>
     public void Show(int level, Color colour, double strength, bool lit)
     {
-        string text = level.ToString(CultureInfo.InvariantCulture);
+        string text = Level.Shown(level).ToString(CultureInfo.InvariantCulture);
         if (_shown == (text, colour, strength, lit)) return;
         _shown = (text, colour, strength, lit);
 

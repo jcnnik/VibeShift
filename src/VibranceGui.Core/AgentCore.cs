@@ -111,7 +111,7 @@ public sealed class AgentCore
             _settings = result.Settings;
             _notice = result.Outcome switch
             {
-                LoadOutcome.ImportedLegacy => "The settings of the original vibranceGUI were taken over.",
+                LoadOutcome.ImportedLegacy => "The settings of the original vibranceGUI were taken over. The normal picture is 0% now, the original called it 50%.",
                 LoadOutcome.RestoredFromBackup => "The settings file was damaged. The previous version is in use.",
                 LoadOutcome.Reset => $"The settings file was damaged. It was renamed to {Path.GetFileName(result.CorruptFile)}, and you start with empty settings.",
                 _ => null

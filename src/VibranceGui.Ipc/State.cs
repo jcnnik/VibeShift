@@ -13,6 +13,9 @@ public static class Level
     public const int DefaultForGames = 75;
 
     public static int Clamp(int level) => Math.Clamp(level, Min, Max);
+
+    /// <summary>What the user sees: 0 is the normal picture and 100 is as much colour as the driver can add.</summary>
+    public static int Shown(int level) => (level - Min) * 100 / (Max - Min);
 }
 
 /// <summary>One game and the level to use while it has focus.</summary>

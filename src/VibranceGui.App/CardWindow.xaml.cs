@@ -116,7 +116,7 @@ internal sealed partial class CardWindow : Window
         AutomationProperties.SetName(Scale, $"Vibrance for {profile?.DisplayName ?? "the desktop"}");
         foreach (Button row in Games.Children)
         {
-            if (((string?)row.Tag ?? "") == (profile?.Id ?? "") && row.Content is DockPanel { Children: [TextBlock number, ..] }) number.Text = untouched ? "" : level.ToString();
+            if (((string?)row.Tag ?? "") == (profile?.Id ?? "") && row.Content is DockPanel { Children: [TextBlock number, ..] }) number.Text = untouched ? "" : Level.Shown(level).ToString();
         }
 
         int shownAt = state.Displays.FirstOrDefault(d => d.Primary)?.Level ?? state.DesktopLevel ?? Level.Min;
@@ -137,7 +137,7 @@ internal sealed partial class CardWindow : Window
     {
         var look = GameLook.Of(profile);
         string name = profile?.DisplayName ?? "Desktop";
-        var number = new TextBlock { Text = level?.ToString() ?? "", FontSize = 19, VerticalAlignment = VerticalAlignment.Center };
+        var number = new TextBlock { Text = level is int shown ? Level.Shown(shown).ToString() : "", FontSize = 19, VerticalAlignment = VerticalAlignment.Center };
         number.SetResourceReference(TextBlock.FontFamilyProperty, "NeonFont");
         DockPanel.SetDock(number, Dock.Right);
         var badge = look.Badge(26);
