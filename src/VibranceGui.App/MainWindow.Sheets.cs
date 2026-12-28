@@ -27,6 +27,7 @@ internal sealed partial class MainWindow
     private IReadOnlyList<RunningProgram> _running = [];
     private bool _suggested;
     private bool _recording;
+    private long _removedAt = -1000;
 
     /// <summary>Lists the running programs. The snapshot tool replaces it.</summary>
     internal Func<IReadOnlyList<RunningProgram>> ListRunning { get; set; } = RunningPrograms.List;
@@ -91,7 +92,9 @@ internal sealed partial class MainWindow
 
     /// <summary>Everything with a window, likely games first.</summary>
     private IReadOnlyList<RunningProgram> Running() =>
-        [.. ListRunning().OrderBy(p => NotGames.Contains(Path.GetFileNameWithoutExtension(p.ExeName)))];
+        [.. ListRunning().OrderBy(IsNoGame)];
+
+    private static bool IsNoGame(RunningProgram program) => NotGames.Contains(Path.GetFileNameWithoutExtension(program.ExeName));
 
     private void OnSearch(object sender, TextChangedEventArgs e)
     {
@@ -118,7 +121,7 @@ internal sealed partial class MainWindow
             _suggested = true;
             _running = Running();
         }
-        var likely = _running.Take(2).ToList();
+        var likely = _running.Where(p => !IsNoGame(p)).Take(2).ToList();
         Fill(Suggestions, ProgramsKey(likely), () =>
         {
             foreach (var program in likely) Suggestions.Children.Add(ProgramRow(program));
@@ -192,12 +195,29 @@ internal sealed partial class MainWindow
         });
     }
 
+    /// <summary>For the snapshot tool.</summary>
+    internal void RemoveForTest(string profileId) => _ = RemoveAsync(profileId);
+
     private async Task RemoveAsync(string profileId)
     {
+        // The next row moves up under the mouse at once. A double click must not remove that one too.
+        long now = Environment.TickCount64;
+        bool tooFast = now - _removedAt < 500;
+        _removedAt = now;
+        if (tooFast) return;
         FlushLevel();
         if (_state is not { } state) return;
-        await SendAsync(l => l.SaveProfilesAsync(state.Profiles.Where(p => p.Id != profileId)));
+        int place = state.Profiles.ToList().FindIndex(p => p.Id == profileId);
+        if (place < 0) return;
+        var removed = state.Profiles[place];
+        if (!await SendAsync(l => l.SaveProfilesAsync(state.Profiles.RemoveAt(place)))) return;
         if (_state.Profiles.IsEmpty) CloseSheet();
+        ShowMessage($"{removed.DisplayName} was removed.", "Undo", async () =>
+        {
+            FlushLevel();
+            if (_state is not { } current) return;
+            await SendAsync(l => l.SaveProfilesAsync(current.Profiles.Insert(Math.Min(place, current.Profiles.Length), removed)));
+        });
     }
 
     // ---------------------------------------------------------------- settings
@@ -265,7 +285,9 @@ internal sealed partial class MainWindow
         if (modifiers.HasFlag(ModifierKeys.Alt)) parts.Add("Alt");
         if (modifiers.HasFlag(ModifierKeys.Shift)) parts.Add("Shift");
         if (modifiers.HasFlag(ModifierKeys.Windows)) parts.Add("Win");
-        parts.Add(key is >= Key.D0 and <= Key.D9 ? ((char)('0' + (key - Key.D0))).ToString() : key.ToString());
+        parts.Add(key is >= Key.D0 and <= Key.D9 ? ((char)('0' + (key - Key.D0))).ToString()
+            : key == Key.PageDown ? "PageDown" // Its other name is Next, and that is the one ToString chooses.
+            : key.ToString());
         return string.Join("+", parts);
     }
 

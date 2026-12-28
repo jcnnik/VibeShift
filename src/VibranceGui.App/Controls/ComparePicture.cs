@@ -41,6 +41,7 @@ internal sealed class ComparePicture : RangeBase
         IsTabStop = Focusable = false;
         RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
         SizeChanged += (_, _) => Reload();
+        Loaded += (_, _) => Reload();
     }
 
     public Uri? Picture { get => (Uri?)GetValue(PictureProperty); set => SetValue(PictureProperty, value); }
@@ -139,7 +140,8 @@ internal sealed class ComparePicture : RangeBase
     /// <summary>Decodes the picture at exactly the size it is shown at, so nothing larger stays in memory.</summary>
     private void Reload()
     {
-        if (Picture is null || ActualWidth <= 0) return;
+        // The size only settles once the window is there, and decoding twice would double the time it takes to open.
+        if (Picture is null || ActualWidth <= 0 || !IsLoaded) return;
         var bitmap = new BitmapImage();
         bitmap.BeginInit();
         bitmap.CacheOption = BitmapCacheOption.OnLoad;

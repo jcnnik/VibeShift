@@ -27,11 +27,16 @@ internal static class Program
         _folder = Path.GetFullPath(args.Length > 0 ? args[0] : "snapshots");
         Directory.CreateDirectory(_folder);
         PresentationTraceSources.Refresh();
-        PresentationTraceSources.DataBindingSource.Listeners.Add(Bindings);
-        PresentationTraceSources.ResourceDictionarySource.Listeners.Add(Bindings);
+        foreach (var source in new[] { PresentationTraceSources.DataBindingSource, PresentationTraceSources.ResourceDictionarySource })
+        {
+            source.Switch.Level = SourceLevels.Warning; // Off unless a debugger is attached.
+            source.Listeners.Add(Bindings);
+        }
 
-        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        app.InitializeComponent();
+        // Not the App class of the window: that one would connect to an agent.
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        foreach (string part in new[] { "Light", "Styles" })
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"/vibranceGUI;component/Look/{part}.xaml", UriKind.Relative) });
         try
         {
             foreach (var look in new[] { LookChoice.Light, LookChoice.Dark })
@@ -88,6 +93,12 @@ internal static class Program
         window = Open(agent);
         window.OpenSheet(window.GamesSheet);
         Save(window, $"{look}-games");
+        window.RemoveForTest("3");
+        Settle();
+        Expect(agent.State.Profiles.Length == 9 && window.MessageText.Text.StartsWith("Counter-Strike 2"), "remove");
+        Save(window, $"{look}-removed");
+        Click(window.MessageAction);
+        Expect(agent.State.Profiles.Length == 10 && agent.State.Profiles[2].Name == "Counter-Strike 2", "undo");
         window.Close();
 
         agent = new FakeAgent(FakeAgent.Example(0) with { DesktopLevel = null, Notice = "The settings of the original vibranceGUI were imported." });

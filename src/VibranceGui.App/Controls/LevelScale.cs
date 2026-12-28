@@ -18,6 +18,8 @@ internal sealed class LevelScale : RangeBase
     public static readonly DependencyProperty RestBrushProperty = DependencyProperty.Register(
         nameof(RestBrush), typeof(Brush), typeof(LevelScale), new FrameworkPropertyMetadata(Brushes.LightGray, FrameworkPropertyMetadataOptions.AffectsRender));
 
+    private int _wheel;
+
     public LevelScale()
     {
         Minimum = 50;
@@ -89,7 +91,11 @@ internal sealed class LevelScale : RangeBase
     protected override void OnMouseWheel(MouseWheelEventArgs e)
     {
         base.OnMouseWheel(e);
-        MoveTo(Value + Math.Sign(e.Delta));
+        // A touchpad sends many small steps, a wheel one of 120 per notch.
+        _wheel += e.Delta;
+        int steps = _wheel / 120;
+        _wheel -= steps * 120;
+        if (steps != 0) MoveTo(Value + steps);
         e.Handled = true;
     }
 
@@ -139,7 +145,11 @@ internal sealed class LevelScale : RangeBase
         protected override string GetClassNameCore() => nameof(LevelScale);
         public override object GetPattern(PatternInterface pattern) => pattern == PatternInterface.RangeValue ? this : base.GetPattern(pattern);
 
-        void System.Windows.Automation.Provider.IRangeValueProvider.SetValue(double value) => ((LevelScale)Owner).MoveTo(value);
+        void System.Windows.Automation.Provider.IRangeValueProvider.SetValue(double value)
+        {
+            if (!Owner.IsEnabled) throw new System.Windows.Automation.ElementNotEnabledException();
+            ((LevelScale)Owner).MoveTo(value);
+        }
         double System.Windows.Automation.Provider.IRangeValueProvider.Value => ((LevelScale)Owner).Value;
         bool System.Windows.Automation.Provider.IRangeValueProvider.IsReadOnly => !Owner.IsEnabled;
         double System.Windows.Automation.Provider.IRangeValueProvider.Minimum => ((LevelScale)Owner).Minimum;

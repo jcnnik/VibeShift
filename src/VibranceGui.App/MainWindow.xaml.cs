@@ -4,9 +4,12 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Navigation;
+using System.Windows.Shell;
 using System.Windows.Threading;
 using VibranceGui.Ipc;
 
@@ -55,9 +58,15 @@ internal sealed partial class MainWindow : Window
     /// <returns>False if another window is open already and this one is not needed.</returns>
     public async Task<bool> ConnectAsync()
     {
+        AgentClient? client = null;
         try
         {
-            var client = await AgentClient.ConnectAsync(PipeAgentLink.StartAgent);
+            Show(ConnectingText, _state is null);
+            // Otherwise the agent would still count this window and call it the other one.
+            _link?.Dispose();
+            _link = null;
+            _ = AllowSetForegroundWindow(-1); // The other window is in the background and could only blink.
+            client = await AgentClient.ConnectAsync(PipeAgentLink.StartAgent);
             if (await client.ShowOtherWindowAsync())
             {
                 client.Dispose();
@@ -67,6 +76,7 @@ internal sealed partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is TimeoutException or IOException or AgentException or Win32Exception or UnauthorizedAccessException)
         {
+            client?.Dispose();
             string text = ex switch
             {
                 UnauthorizedAccessException => "The background part of vibranceGUI runs as administrator. Quit it from the tray and start it normally.",
@@ -75,9 +85,14 @@ internal sealed partial class MainWindow : Window
                 _ => $"No connection to the background part of vibranceGUI. {ex.Message}",
             };
             ConnectingText.Visibility = Visibility.Collapsed;
-            ShowMessage(text, "Try again", async () => await ConnectAsync());
+            ShowMessage(text, "Try again", Reconnect);
         }
         return true;
+    }
+
+    private async void Reconnect()
+    {
+        if (!await ConnectAsync()) Close();
     }
 
     internal void Attach(IAgentLink link, AgentState state)
@@ -95,7 +110,7 @@ internal sealed partial class MainWindow : Window
     private void OnDisconnected(bool planned)
     {
         if (planned) Close();
-        else ShowMessage("The background part of vibranceGUI has stopped.", "Start again", async () => await ConnectAsync());
+        else ShowMessage("The background part of vibranceGUI has stopped.", "Start again", Reconnect);
     }
 
     private void Accept(AgentState state)
@@ -107,7 +122,11 @@ internal sealed partial class MainWindow : Window
     /// <summary>Sends one change. Problems end up in the message bar, never in an exception.</summary>
     private async Task<bool> SendAsync(Func<IAgentLink, Task<AgentState>> change)
     {
-        if (_link is not { } link) return false;
+        if (_link is not { } link)
+        {
+            OnDisconnected(planned: false);
+            return false;
+        }
         try
         {
             Accept(await change(link));
@@ -115,13 +134,14 @@ internal sealed partial class MainWindow : Window
         }
         catch (AgentException ex)
         {
+            Refresh();
             ShowMessage(ex.Message);
         }
         catch (IOException)
         {
-            // OnDisconnected follows and offers to start the agent again.
+            // Said here as well: an agent that hangs does not close the connection.
+            if (_link == link) OnDisconnected(planned: false);
         }
-        Refresh();
         return false;
     }
 
@@ -202,7 +222,7 @@ internal sealed partial class MainWindow : Window
     private static Button Tab(string name, bool playing, bool selected, Action choose)
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal };
-        content.Children.Add(new TextBlock { Text = name, MaxWidth = 150, TextTrimming = TextTrimming.CharacterEllipsis });
+        content.Children.Add(new TextBlock { Text = name, MaxWidth = 110, TextTrimming = TextTrimming.CharacterEllipsis });
         if (playing)
         {
             var note = new TextBlock { Text = "playing", FontSize = 13, FontWeight = FontWeights.Normal, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
@@ -249,7 +269,7 @@ internal sealed partial class MainWindow : Window
             {
                 _unsent = null;
                 string? profile = _selected;
-                if (_previewing.IsEnabled) await SendAsync(l => l.PreviewAsync(level, PreviewSeconds, CurrentDisplay()?.Id));
+                if (_previewing.IsEnabled && await SendAsync(l => l.PreviewAsync(level, PreviewSeconds, CurrentDisplay()?.Id))) Restart(_previewing);
                 if (!await SendAsync(l => profile is null ? l.SetDesktopLevelAsync(level) : l.SetProfileLevelAsync(profile, level))) break;
             }
         }
@@ -324,8 +344,9 @@ internal sealed partial class MainWindow : Window
     private void RefreshStateMessage(AgentState state)
     {
         string? text = state.Error ?? state.Displays.FirstOrDefault(d => d.Error is not null)?.Error ?? state.Notice;
-        if (text is null && _messageAction is null && MessageBar.Tag is "state") HideMessage();
-        if (text is null || text == _dismissed || _messageAction is not null) return;
+        bool visible = MessageBar.Visibility == Visibility.Visible, fromState = MessageBar.Tag is "state";
+        if (text is null && visible && fromState) HideMessage();
+        if (text is null || text == _dismissed || (visible && !fromState)) return;
         ShowMessage(text);
         MessageBar.Tag = "state";
     }
@@ -338,6 +359,8 @@ internal sealed partial class MainWindow : Window
         Show(MessageAction, action is not null);
         MessageBar.Tag = null;
         Show(MessageBar, true);
+        // WPF does not announce changes on its own.
+        UIElementAutomationPeer.CreatePeerForElement(MessageText)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
     }
 
     private void HideMessage()
@@ -349,7 +372,7 @@ internal sealed partial class MainWindow : Window
 
     private void OnDismissMessage(object sender, RoutedEventArgs e)
     {
-        _dismissed = MessageText.Text;
+        if (MessageBar.Tag is "state") _dismissed = MessageText.Text;
         HideMessage();
     }
 
@@ -420,16 +443,23 @@ internal sealed partial class MainWindow : Window
         int round = 2; // DWMWCP_ROUND. Fails without harm before Windows 11.
         _ = DwmSetWindowAttribute(source.Handle, 33, ref round, sizeof(int));
 
-        // Small screens with a large scale, such as 1366 x 768: shrink instead of cutting off.
-        double fit = Math.Min(1, Math.Min(SystemParameters.WorkArea.Height / Height, SystemParameters.WorkArea.Width / Width));
-        if (fit < 1)
-        {
-            Root.LayoutTransform = new System.Windows.Media.ScaleTransform(fit, fit);
-            Width *= fit;
-            Height *= fit;
-            Left = SystemParameters.WorkArea.Left;
-            Top = SystemParameters.WorkArea.Top;
-        }
+        FitToMonitor(source.Handle);
+    }
+
+    /// <summary>Small screens with a large scale, such as 1366 x 768: shrinks instead of cutting off.</summary>
+    private void FitToMonitor(nint window)
+    {
+        if (MonitorOf(window) is not { } monitor) return;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        double workWidth = (monitor.WorkRight - monitor.WorkLeft) / dpi.DpiScaleX, workHeight = (monitor.WorkBottom - monitor.WorkTop) / dpi.DpiScaleY;
+        double fit = Math.Min(workHeight / Height, workWidth / Width);
+        if (fit >= 1) return;
+        Root.LayoutTransform = new ScaleTransform(fit, fit);
+        WindowChrome.GetWindowChrome(this).CaptionHeight *= fit;
+        Width *= fit;
+        Height *= fit;
+        Left = monitor.WorkLeft / dpi.DpiScaleX + (workWidth - Width) / 2;
+        Top = monitor.WorkTop / dpi.DpiScaleY + (workHeight - Height) / 2;
     }
 
     private nint OnWindowMessage(nint window, int message, nint wParam, nint lParam, ref bool handled)
@@ -444,9 +474,13 @@ internal sealed partial class MainWindow : Window
     {
         nint window = new WindowInteropHelper(this).Handle;
         if (window == 0 || _state is not { } state) return null;
+        return MonitorOf(window) is { } monitor ? state.Displays.FirstOrDefault(d => d.DeviceName == monitor.DeviceName) : null;
+    }
+
+    private static MonitorInfo? MonitorOf(nint window)
+    {
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>(), DeviceName = "" };
-        if (!GetMonitorInfo(MonitorFromWindow(window, 2), ref info)) return null;
-        return state.Displays.FirstOrDefault(d => d.DeviceName == info.DeviceName);
+        return GetMonitorInfo(MonitorFromWindow(window, 2), ref info) ? info : null;
     }
 
     private static void Show(UIElement element, bool visible) => element.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
@@ -474,6 +508,9 @@ internal sealed partial class MainWindow : Window
     [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+
+    [DllImport("user32.dll")]
+    private static extern int AllowSetForegroundWindow(int processId);
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(nint window, int attribute, ref int value, int size);

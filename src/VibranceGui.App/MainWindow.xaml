@@ -7,8 +7,9 @@
         Background="{DynamicResource Panel}" Foreground="{DynamicResource Ink}"
         FontFamily="{StaticResource AppFont}" FontSize="15" UseLayoutRounding="True" SnapsToDevicePixels="True">
 
+    <!-- The one pixel of glass is hidden behind the content. Without it Windows draws neither shadow nor round corners. -->
     <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="48" ResizeBorderThickness="0" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False" />
+        <shell:WindowChrome CaptionHeight="48" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" CornerRadius="0" UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
     <Grid x:Name="Root" ClipToBounds="True">
@@ -51,14 +52,15 @@
                 <RowDefinition />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
+            <!-- The button comes first, so that long names of games cannot push it out. -->
             <DockPanel LastChildFill="False">
-                <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="-14,0,0,0" />
                 <Button DockPanel.Dock="Right" Style="{StaticResource FillButton}" Padding="13,0,16,0" Click="OnOpenAdd">
                     <StackPanel Orientation="Horizontal">
                         <Path Data="M7,1.5 V12.5 M1.5,7 H12.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center" />
                         <TextBlock Text="Add game" />
                     </StackPanel>
                 </Button>
+                <StackPanel x:Name="Tabs" Orientation="Horizontal" Margin="-14,0,0,0" />
             </DockPanel>
             <DockPanel Grid.Row="1" VerticalAlignment="Center">
                 <Grid Width="174">
@@ -98,7 +100,7 @@
         <TextBlock x:Name="ConnectingText" Grid.Row="1" Text="Starting the background part" Foreground="{DynamicResource Mute}" HorizontalAlignment="Center" VerticalAlignment="Center" />
 
         <!-- Something went wrong, or is worth knowing -->
-        <Border x:Name="MessageBar" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="24,56,24,0" MaxWidth="700" CornerRadius="10" Padding="16,6,6,6" Background="{DynamicResource Panel}" Visibility="Collapsed">
+        <Border x:Name="MessageBar" Panel.ZIndex="1" VerticalAlignment="Top" HorizontalAlignment="Center" Margin="24,56,24,0" MaxWidth="700" CornerRadius="10" Padding="16,6,6,6" Background="{DynamicResource Panel}" Visibility="Collapsed">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Content="Dismiss" Click="OnDismissMessage" />
                 <Button x:Name="MessageAction" DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Click="OnMessageAction" />
