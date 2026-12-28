@@ -1,0 +1,202 @@
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using VibranceGui.App;
+using VibranceGui.Ipc;
+using VibranceGui.Windows;
+
+namespace VibranceGui.App.Snapshots;
+
+internal static class Program
+{
+    private static readonly RunningProgram[] Running =
+    [
+        new("firefox.exe", null, "Firefox"), new("VALORANT-Win64-Shipping.exe", null, "VALORANT"), new("Discord.exe", null, "Discord"),
+        new("Palworld.exe", null, "Palworld"), new("notepad.exe", Path.Combine(Environment.SystemDirectory, "notepad.exe"), "Notepad"),
+    ];
+
+    private static readonly BindingListener Bindings = new();
+    private static string _folder = "";
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        _folder = Path.GetFullPath(args.Length > 0 ? args[0] : "snapshots");
+        Directory.CreateDirectory(_folder);
+        PresentationTraceSources.Refresh();
+        foreach (var source in new[] { PresentationTraceSources.DataBindingSource, PresentationTraceSources.ResourceDictionarySource })
+        {
+            source.Switch.Level = SourceLevels.Warning; // Off unless a debugger is attached.
+            source.Listeners.Add(Bindings);
+        }
+
+        // Not the App class of the window: that one would connect to an agent.
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        foreach (string part in new[] { "Colours", "Styles" })
+            app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri($"/vibranceGUI;component/Look/{part}.xaml", UriKind.Relative) });
+        try
+        {
+            // "window" or "card" as the second argument runs one half, so that both can run at the same time.
+            if (args is not [_, "card"]) Window();
+            if (args is not [_, "window"]) Card();
+            if (Bindings.Lines.Count > 0) throw new InvalidOperationException("WPF reported:\n" + string.Join("\n", Bindings.Lines));
+            Console.WriteLine($"Pictures are in {_folder}");
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex);
+            return 1;
+        }
+    }
+
+    private static void Window()
+    {
+        var agent = new FakeAgent(FakeAgent.Example(4));
+        var window = Open(agent);
+        Expect(window.GameName.Text == "VALORANT" && window.GameNote.Text == "Running now", $"{window.GameName.Text} {window.GameNote.Text}");
+        Save(window, "window");
+
+        window.Scale.RaiseMovedForTest(92);
+        Settle();
+        Expect(agent.State.Profiles[0].Level == 92, "the slider did not reach the agent");
+
+        Click((Button)window.Tiles.Children[4]);
+        Expect(window.GameName.Text == "GTA V", "select a tile");
+        Save(window, "other-game");
+        Click(window.MenuButton);
+        Save(window, "menu");
+        window.OnlyGameDisplay.IsChecked = false;
+        Click(window.OnlyGameDisplay);
+        Expect(!agent.State.Profiles[3].OnlyGameDisplay, "all displays");
+        Click(window.TryButton);
+        Expect(agent.Calls[^1] == "preview 65" && window.GameNote.Text == "On your display now", "try it");
+
+        Click(window.PauseButton);
+        Expect(agent.State.Paused, "pause");
+        Save(window, "paused");
+        Click(window.PauseButton);
+
+        Click((Button)window.Tiles.Children[0]);
+        Save(window, "desktop");
+        Click(window.MenuButton);
+        window.KeepDesktop.IsChecked = true;
+        Click(window.KeepDesktop);
+        Expect(agent.State.DesktopLevel is null && window.Unchanged.IsVisible, "leave the desktop alone");
+        Expect(window.MenuLayer.IsVisible, "the menu stays open while its switches are used");
+        window.MenuLayer.Visibility = Visibility.Collapsed;
+        Save(window, "desktop-unchanged");
+        window.Scale.RaiseMovedForTest(55);
+        Settle();
+        Expect(agent.State.DesktopLevel == 55, "moving the slider takes the desktop over again");
+        window.Close();
+
+        window = Open(agent = new FakeAgent(FakeAgent.Example(4)));
+        window.OpenSheet(window.AddSheet);
+        Save(window, "add");
+        window.SearchBox.Text = "pal";
+        Settle();
+        Expect(window.RunningList.Children.Count == 1, "search");
+        window.SearchBox.Text = "nothing like this";
+        Save(window, "add-nothing");
+        window.OpenSheet(window.SettingsSheet);
+        Save(window, "settings");
+        window.Close();
+
+        window = Open(agent = new FakeAgent(FakeAgent.Example(10)));
+        Save(window, "eleven-tiles");
+        Click((Button)window.Tiles.Children[3]);
+        Click(window.RemoveButton);
+        Expect(agent.State.Profiles.Length == 9 && window.MessageText.Text.StartsWith("Counter-Strike 2"), "remove");
+        Save(window, "removed");
+        Click(window.MessageAction);
+        Expect(agent.State.Profiles.Length == 10 && agent.State.Profiles[2].Name == "Counter-Strike 2" && window.GameName.Text == "Counter-Strike 2", "undo");
+        window.Close();
+
+        window = Open(new FakeAgent(FakeAgent.Example(0) with { DesktopLevel = null }));
+        Save(window, "first-start");
+        window.Close();
+    }
+
+    private static void Card()
+    {
+        var agent = new FakeAgent(FakeAgent.Example(4));
+        var card = new CardWindow(1, 1) { ListRunning = () => Running };
+        card.Attach(agent, agent.State);
+        card.KeepOpenForTest = true;
+        card.Show();
+        Save(card, "card");
+        card.Scale.RaiseMovedForTest(70);
+        Settle();
+        Expect(agent.State.Profiles[0].Level == 70, "the slider of the card did not reach the agent");
+        card.ListButton.IsChecked = true;
+        Click(card.ListButton);
+        Click((Button)card.Games.Children[2]);
+        Expect(card.GameName.Text == "Marvel Rivals", "select in the card");
+        Save(card, "card-list");
+        Click(card.PauseButton);
+        Expect(agent.State.Paused, "pause in the card");
+        Save(card, "card-paused");
+        card.Close();
+    }
+
+    private static MainWindow Open(FakeAgent agent)
+    {
+        var window = new MainWindow { ListRunning = () => Running, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+        window.Attach(agent, agent.State);
+        window.Show();
+        Settle();
+        return window;
+    }
+
+    private static void Click(System.Windows.Controls.Primitives.ButtonBase button)
+    {
+        button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Settle();
+    }
+
+    /// <summary>Lets layout, animations and timers finish.</summary>
+    private static void Settle()
+    {
+        var frame = new DispatcherFrame();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+        timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+        timer.Start();
+        Dispatcher.PushFrame(frame);
+    }
+
+    private static void Save(Window window, string name)
+    {
+        Settle();
+        var content = (FrameworkElement)window.Content;
+        var bitmap = new RenderTargetBitmap((int)content.ActualWidth, (int)content.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
+        {
+            var area = new Rect(0, 0, content.ActualWidth, content.ActualHeight);
+            context.DrawRectangle(window.Background, null, area);
+            context.DrawRectangle(new VisualBrush(content), null, area);
+        }
+        bitmap.Render(visual);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using var file = File.Create(Path.Combine(_folder, name + ".png"));
+        encoder.Save(file);
+    }
+
+    private static void Expect(bool condition, string what)
+    {
+        if (!condition) throw new InvalidOperationException($"Not as expected: {what}");
+    }
+
+    private sealed class BindingListener : TraceListener
+    {
+        public List<string> Lines { get; } = [];
+        public override void Write(string? message) { }
+        public override void WriteLine(string? message) => Lines.Add(message ?? "");
+    }
+}

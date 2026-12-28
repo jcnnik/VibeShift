@@ -1,0 +1,17 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/VibranceGui.Agent/VibranceGui.Agent.csproj" />
+    <Project Path="src/VibranceGui.App/VibranceGui.App.csproj" />
+    <Project Path="src/VibranceGui.Core/VibranceGui.Core.csproj" />
+    <Project Path="src/VibranceGui.Ipc/VibranceGui.Ipc.csproj" />
+    <Project Path="src/VibranceGui.Windows/VibranceGui.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/VibranceGui.App.Snapshots/VibranceGui.App.Snapshots.csproj" />
+    <Project Path="tests/VibranceGui.App.Tests/VibranceGui.App.Tests.csproj" />
+    <Project Path="tests/VibranceGui.Tests/VibranceGui.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/VibranceGui.Probe/VibranceGui.Probe.csproj" />
+  </Folder>
+</Solution>

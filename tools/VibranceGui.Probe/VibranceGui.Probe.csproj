@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Shows what the driver supports, without installing or starting anything else. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>VibranceGui.Probe</RootNamespace>
+    <AssemblyName>vibranceGUI.Probe</AssemblyName>
+    <RuntimeIdentifier Condition="'$(OS)' == 'Windows_NT' and '$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <PublishAot Condition="'$(PublishAot)' == ''">true</PublishAot>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\VibranceGui.Core\VibranceGui.Core.csproj" />
+    <ProjectReference Include="..\..\src\VibranceGui.Windows\VibranceGui.Windows.csproj" />
+    <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
+      <_Parameter1>windows</_Parameter1>
+    </AssemblyAttribute>
+    <InternalsVisibleTo Include="VibranceGui.Tests" />
+  </ItemGroup>
+</Project>

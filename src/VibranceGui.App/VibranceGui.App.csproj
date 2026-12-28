@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The window. The agent starts it on demand, and closing it ends the process, so it costs nothing in the background. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>vibranceGUI</AssemblyName>
+    <RootNamespace>VibranceGui.App</RootNamespace>
+    <ApplicationIcon>..\..\assets\vibranceGUI.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- Compiled ahead of time, so the card is there soon after the click. -->
+    <PublishReadyToRun Condition="'$(RuntimeIdentifier)' != ''">true</PublishReadyToRun>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\VibranceGui.Ipc\VibranceGui.Ipc.csproj" />
+    <ProjectReference Include="..\VibranceGui.Windows\VibranceGui.Windows.csproj" />
+    <InternalsVisibleTo Include="VibranceGui.App.Snapshots" />
+    <Resource Include="Assets\street.jpg" />
+    <Resource Include="Assets\Fonts\*.ttf" />
+  </ItemGroup>
+</Project>
