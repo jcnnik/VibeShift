@@ -83,6 +83,8 @@ internal sealed unsafe class AgentHost : IHotkey
         nint* handles = stackalloc nint[PipeServer.MostWaitHandles];
         while (!_quit)
         {
+            // Timer messages come last. Do not let a stream of others, such as the mouse over the icon, hold them up.
+            if (_core.NextWake == TimeSpan.Zero) _core.Tick();
             SetTimer();
             int count = pipe.GetWaitHandles(new Span<nint>(handles, PipeServer.MostWaitHandles));
             uint result = Native.MsgWaitForMultipleObjectsEx((uint)count, handles, Native.Infinite, Native.AllInput, Native.InputAvailable);

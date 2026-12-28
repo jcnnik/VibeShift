@@ -105,7 +105,7 @@ public sealed unsafe partial class PipeServer : IDisposable
             _path,
             Duplex | Overlapped | (first ? FirstInstance : 0u),
             ByteStream | RejectRemoteClients,
-            MostConnections, BufferSize, BufferSize, 0, &attributes);
+            UnlimitedInstances, BufferSize, BufferSize, 0, &attributes);
         if (pipe == InvalidHandle)
         {
             error = Marshal.GetLastPInvokeError();
@@ -133,7 +133,13 @@ public sealed unsafe partial class PipeServer : IDisposable
     private void ListenAgain()
     {
         if (_disposed || _connections.Count >= MostConnections || _connections.Exists(c => c.Session is null)) return;
-        if (!Listen(first: _connections.Count == 0, out int error)) _log($"The pipe cannot accept further clients (error {error}).");
+        int error = 0;
+        // A client that connects and disappears at once makes the call fail. That must not leave the agent deaf.
+        for (int attempt = 0; attempt < 10; attempt++)
+        {
+            if (Listen(first: false, out error)) return;
+        }
+        _log($"The pipe cannot accept further clients (error {error}).");
     }
 
     private void OnConnected(Connection connection)
@@ -323,6 +329,9 @@ public sealed unsafe partial class PipeServer : IDisposable
     private const uint FirstInstance = 0x00080000;
     private const uint ByteStream = 0;
     private const uint RejectRemoteClients = 0x00000008;
+
+    /// <summary>The own limit is stricter, but does not count connections that a client still holds after they were closed here.</summary>
+    private const uint UnlimitedInstances = 255;
     private const uint TokenQuery = 0x0008;
     private const int TokenOwner = 4;
     private const int ErrorPipeConnected = 535;

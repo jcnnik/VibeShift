@@ -182,6 +182,43 @@ internal static class AgentProcessTests
     }
 
     [Test]
+    private static void The_agent_notices_a_program_that_comes_to_the_front()
+    {
+        using var agent = new Running();
+        using var client = agent.Connect();
+        var levels = new List<int>();
+        client.StateChanged += s => { lock (levels) levels.Add(s.Displays[0].Level); };
+        Wait(client.SubscribeAsync());
+        Wait(client.SaveProfilesAsync([new() { ExeName = "charmap.exe", Level = 91, OnlyGameDisplay = false }]));
+
+        using var watcher = new ForegroundWatcher(_ => { });
+        using (var program = Process.Start(new ProcessStartInfo("charmap.exe") { UseShellExecute = true })!)
+        {
+            try
+            {
+                if (!Until(() => watcher.Read()?.ExeName.Equals("charmap.exe", StringComparison.OrdinalIgnoreCase) == true))
+                    throw new Skipped("this session cannot bring a window to the front");
+                Check.True(Until(() => { lock (levels) return levels.Contains(91); }), "the agent reacted to the window");
+            }
+            finally
+            {
+                program.Kill();
+            }
+        }
+        Wait(client.QuitAsync());
+
+        static bool Until(Func<bool> condition)
+        {
+            for (int i = 0; i < 100; i++)
+            {
+                if (condition()) return true;
+                Thread.Sleep(100);
+            }
+            return false;
+        }
+    }
+
+    [Test]
     private static void Clients_can_come_and_go()
     {
         using var agent = new Running();

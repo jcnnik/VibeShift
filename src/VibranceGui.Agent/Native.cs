@@ -7,7 +7,7 @@ internal static unsafe partial class Native
 {
     public const uint Infinite = 0xFFFFFFFF;
     public const uint WaitFailed = 0xFFFFFFFF;
-    public const uint AllInput = 0x04FF;
+    public const uint AllInput = 0x1CFF;
     public const uint InputAvailable = 0x0004;
     public const uint Remove = 1;
 
