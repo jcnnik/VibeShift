@@ -1,5 +1,9 @@
 VibeShift gives your games more colour with the digital vibrance of your NVIDIA GPU, and puts everything back when you leave them.
 
+**New in 1.0.2**
+
+- "Start with Windows" now also adds VibeShift to the Start menu. If it is on already, switch it off and on again once.
+
 **New in 1.0.1**
 
 - If the tray icon is in the menu with the hidden icons, that menu no longer covers the card for half a second. It is out of the way as soon as the card opens.

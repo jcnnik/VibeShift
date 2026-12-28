@@ -158,8 +158,14 @@ public sealed class AgentCore
 
     public void SetAutostart(bool enabled)
     {
-        _autostart.Set(enabled);
-        Changed();
+        try
+        {
+            _autostart.Set(enabled);
+        }
+        finally
+        {
+            Changed(); // It may be on although the entry in the Start menu failed.
+        }
     }
 
     /// <summary>Asks an open window to come to the front.</summary>
