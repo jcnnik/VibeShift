@@ -4,7 +4,14 @@ Raises the digital vibrance of your NVIDIA GPU while a game has focus and puts i
 
 This is a fork of [juv/vibranceGUI](https://github.com/juv/vibranceGUI). The idea, the name and the code it grew from are the work of juv / juvlarN and the [contributors](https://github.com/juv/vibranceGUI/graphs/contributors) of the original.
 
-> **Status:** in development. There is no release yet. The driver code has not been confirmed on enough hardware. If you try it, please run the [probe](#probe) first.
+> **Status:** in development. There is no release yet. The code compiles and its tests pass, but nothing of it has run on a Windows PC so far. If you try it, please run the [probe](#probe) first.
+
+<p>
+  <img src="docs/design/window-light.png" width="49%" alt="The window in light colours: a test picture, split into desktop and game level, above a scale from 50 to 100 percent">
+  <img src="docs/design/window-dark.png" width="49%" alt="The same window in dark colours">
+</p>
+
+These are pictures of the design, not screenshots. Screenshots come from the first build on Windows.
 
 ## Requirements
 
