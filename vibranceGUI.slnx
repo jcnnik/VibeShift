@@ -7,6 +7,8 @@
     <Project Path="src/VibranceGui.Windows/VibranceGui.Windows.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/VibranceGui.App.Snapshots/VibranceGui.App.Snapshots.csproj" />
+    <Project Path="tests/VibranceGui.App.Tests/VibranceGui.App.Tests.csproj" />
     <Project Path="tests/VibranceGui.Tests/VibranceGui.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">

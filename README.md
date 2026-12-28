@@ -2,7 +2,7 @@
 
 Raises the digital vibrance of your NVIDIA GPU while a game has focus and puts it back when you leave. Each game has its own level, and by default only the display the game is on changes.
 
-This is a fork of [juv/vibranceGUI](https://github.com/juv/vibranceGUI). The idea, the name, the icon and the code it grew from are the work of juv / juvlarN and the [contributors](https://github.com/juv/vibranceGUI/graphs/contributors) of the original.
+This is a fork of [juv/vibranceGUI](https://github.com/juv/vibranceGUI). The idea, the name and the code it grew from are the work of juv / juvlarN and the [contributors](https://github.com/juv/vibranceGUI/graphs/contributors) of the original.
 
 > **Status:** in development. There is no release yet. The driver code has not been confirmed on enough hardware. If you try it, please run the [probe](#probe) first.
 
@@ -18,7 +18,7 @@ AMD is not supported any more. The original supports it, and its code is still i
 Two programs share the work:
 
 - `vibranceGUI.Agent.exe` runs in the background with an icon next to the clock. It recognizes games and sets the level.
-- `vibranceGUI.exe` is the window. It only exists while it is open and talks to the agent through a local pipe that no other user can access.
+- `vibranceGUI.exe` is the window. It is a separate program that ends when you close it, so it uses nothing in the background. It talks to the agent through a local pipe that no other user can access.
 
 The agent does not check anything at regular intervals. It sleeps until Windows reports that another window came to the front, that the displays changed, or that you clicked something. It writes to the driver only if a level really has to change. It reads from it at the start, after the displays changed or the PC woke up, when a game gets focus and right before every change. If the driver does not answer, it tries again a limited number of times.
 
@@ -38,6 +38,7 @@ Settings are in `%APPDATA%\vibranceGUI`. The settings of the original are taken 
 - One event per focus change. Version 2.5.0 also reacted to every mouse click
 - Works on PCs that have an AMD and an NVIDIA driver installed
 - Restores each display separately, and also after a crash
+- A new window that shows a comparison of the desktop and the game level, see [DESIGN.md](DESIGN.md)
 - No changes of resolution, gamma, brightness or contrast any more
 
 ## Anti-cheat
@@ -80,7 +81,7 @@ dotnet publish src/VibranceGui.Agent -c Release -r win-x64 -o out
 dotnet publish src/VibranceGui.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out
 ```
 
-Everything but the window also compiles on Linux. The tests run there too; those that need Windows are skipped.
+Everything but the window also compiles on Linux. The tests run there too; those that need Windows are skipped. `tests/VibranceGui.App.Snapshots` opens the real window with invented data and saves a picture of every state, for which it needs Windows.
 
 | Folder | Content |
 | --- | --- |
@@ -100,6 +101,8 @@ Everything but the window also compiles on Linux. The tests run there too; those
 This compares memory, CPU time and context switches of the running agent over one minute. The build on GitHub does the same with a display that only exists in memory. It fails if the agent uses more than 20 MB of private memory or 50 ms of CPU time in that minute. These are budgets and not measured results. The summary of each build shows the actual numbers.
 
 ## Licence
+
+The font Instrument Sans in `src/VibranceGui.App/Assets/Fonts` is under the SIL Open Font License, see the file next to it. The test pictures and the icon were made for this project.
 
 The original repository does not contain a licence. Its authors therefore keep all rights to their code. GitHub's terms allow everyone to look at it and to fork it on GitHub, but they do not grant the right to publish modified versions elsewhere. A fork cannot change that, so this repository has no licence file either.
 
