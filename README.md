@@ -1,30 +1,106 @@
 # vibranceGUI
 
-VibranceGUI is a Windows Utility written in C# that automates NVIDIAs Digitial Vibrance Control and AMDs Saturation for Games, e.g. Counter-Strike: Global Offensive by utilizing native graphic card driver APIs.
+Raises the digital vibrance of your NVIDIA GPU while a game has focus and puts it back when you leave. Each game has its own level, and by default only the display the game is on changes.
 
-As of 18th April 2015, vibranceGUI also fully supports AMD graphic cards. Prior to that, vibanceGUI was developed to support NVIDIA graphic cards only.
+This is a fork of [juv/vibranceGUI](https://github.com/juv/vibranceGUI). The idea, the name, the icon and the code it grew from are the work of juv / juvlarN and the [contributors](https://github.com/juv/vibranceGUI/graphs/contributors) of the original.
 
-Note that NVIDIA Laptop GPUs are not supported because their drivers do not contain the needed functionality.
-Intel did not publish an API for their integrated GPUs and are not supported.
+> **Status:** in development. There is no release yet. The driver code has not been confirmed on enough hardware. If you try it, please run the [probe](#probe) first.
 
-More information and binary download available at: http://vibrancegui.com/
+## Requirements
 
-## Troubleshooting (v2.5.0+)
+- Windows 10 or 11, x64
+- An NVIDIA GPU, with the display connected to it
 
-If you see the "Both NVIDIA and AMD graphic drivers have been found on your system" error (for example on systems with an AMD iGPU and a dedicated NVIDIA GPU), you can force the GPU type via a shortcut: create a shortcut to `vibranceGUI.exe`, open its Properties, and append a space plus `--force-nvidia` or `--force-amd` to the Target path (e.g. `C:\WHATEVER\vibranceGUI\vibranceGUI.exe --force-nvidia`).
+AMD is not supported any more. The original supports it, and its code is still in the history of this repository.
 
-## Compiling
+## How it works
 
-When compiling, make sure to compile for x86 target platform.
+Two programs share the work:
 
-## Contributing
+- `vibranceGUI.Agent.exe` runs in the background with an icon next to the clock. It recognizes games and sets the level.
+- `vibranceGUI.exe` is the window. It only exists while it is open and talks to the agent through a local pipe that no other user can access.
 
-Every contribution is greatly appreciated. Do not hesitate to submit every issue and pull request that comes to your mind.
+The agent does not check anything at regular intervals. It sleeps until Windows reports that another window came to the front, that the displays changed, or that you clicked something. It talks to the driver only if a level really has to change.
 
-## Contact
+Good to know:
 
-NVIDIA support: https://twitter.com/juvlarN
+- Without a fixed desktop level, each display goes back to exactly what it had before the game.
+- If the agent is killed while a game is active, it repairs the level at its next start.
+- A game that moves to another display is followed when you finish dragging it or when it gets focus again. Moving it with Win+Shift+Arrow alone is not noticed.
+- Two games whose programs have the same file name cannot be told apart.
 
-AMD support: https://twitter.com/juRiiir3
+Settings are in `%APPDATA%\vibranceGUI`. The settings of the original are taken over at the first start, and its files stay as they are.
 
-`Please do not add either of us at Steam to ask questions about vibranceGUI. Thank you.`
+## What changed since the original
+
+- .NET 10 and x64 instead of .NET Framework 4.0 and x86
+- Talks to `nvapi64.dll` of the installed driver directly, instead of through a DLL without source code
+- One event per focus change. Version 2.5.0 also reacted to every mouse click
+- Works on PCs that have an AMD and an NVIDIA driver installed
+- Restores each display separately, and also after a crash
+- No changes of resolution, gamma, brightness or contrast any more
+
+## Anti-cheat
+
+Nobody can promise how an anti-cheat reacts, and Riot does not publish a list of allowed programs. What can be said is what this program does and what it does not do.
+
+It asks Windows which window is in front, which program that window belongs to and which display it is on. The name of the program comes from the process list of Windows, without opening the process. The level is set in the driver, for the whole display, with the functions that the driver has for it.
+
+It does not
+
+- open the process of a game, or read or change its memory,
+- load anything into other processes, or draw over them,
+- listen to the keyboard or mouse. The pause hotkey is registered with Windows, which reports only that one combination,
+- install a driver or a service, or ask for administrator rights,
+- hide what it is: no packer, no obfuscation.
+
+A [test](tests/VibranceGui.Tests/SourceTests.cs) looks for the functions that would break these rules.
+
+## Probe
+
+`vibranceGUI.Probe.exe` shows what your driver supports. It changes nothing unless you ask for it. If you do, vibranceGUI must not be running at the same time.
+
+```powershell
+vibranceGUI.Probe                    # displays, HDR and vibrance range
+vibranceGUI.Probe --test             # one step up, read it back, restore
+vibranceGUI.Probe --hold 100 10      # 100 percent for 10 seconds, to judge by eye
+```
+
+The last one is there for HDR. The driver can accept a level in HDR without changing the picture, and only your eyes can tell. Results are welcome as an issue.
+
+If a level has no effect at all, see whether "Override to reference mode" is switched on in the colour settings of the NVIDIA Control Panel.
+
+## Build
+
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The agent and the probe are compiled to native code, which also takes the C++ build tools of Visual Studio.
+
+```powershell
+dotnet run --project tests/VibranceGui.Tests                      # tests
+dotnet publish src/VibranceGui.Agent -c Release -r win-x64 -o out
+dotnet publish src/VibranceGui.App -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o out
+```
+
+Everything but the window also compiles on Linux. The tests run there too; those that need Windows are skipped.
+
+| Folder | Content |
+| --- | --- |
+| `src/VibranceGui.Core` | All decisions: settings, which display gets which level, answers to the window |
+| `src/VibranceGui.Windows` | Driver, focus changes, displays, pipe |
+| `src/VibranceGui.Agent` | The background process: message loop and tray icon |
+| `src/VibranceGui.App` | The window |
+| `src/VibranceGui.Ipc` | What agent and window say to each other |
+| `tools/VibranceGui.Probe` | The probe |
+
+### Measuring the background process
+
+```powershell
+.\tools\measure-idle.ps1
+```
+
+This compares memory, CPU time and context switches of the running agent over one minute. The build on GitHub does the same with a display that only exists in memory. It fails if the agent uses more than 20 MB of private memory or 50 ms of CPU time in that minute. These are budgets and not measured results. The summary of each build shows the actual numbers.
+
+## Licence
+
+The original repository does not contain a licence. Its authors therefore keep all rights to their code. GitHub's terms allow everyone to look at it and to fork it on GitHub, but they do not grant the right to publish modified versions elsewhere. A fork cannot change that, so this repository has no licence file either.
+
+Not affiliated with NVIDIA, Riot Games or any other company named here.
