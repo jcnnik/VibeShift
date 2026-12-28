@@ -67,9 +67,13 @@ internal sealed partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is TimeoutException or IOException or AgentException or Win32Exception or UnauthorizedAccessException)
         {
-            string text = ex is UnauthorizedAccessException
-                ? "The background part of vibranceGUI runs as administrator. Quit it from the tray and start it normally."
-                : $"No connection to the background part of vibranceGUI. {ex.Message}";
+            string text = ex switch
+            {
+                UnauthorizedAccessException => "The background part of vibranceGUI runs as administrator. Quit it from the tray and start it normally.",
+                // The agent does not start while the original runs, because both would fight over the displays.
+                TimeoutException => "The background part of vibranceGUI does not start. If the original vibranceGUI is running, quit it first.",
+                _ => $"No connection to the background part of vibranceGUI. {ex.Message}",
+            };
             ConnectingText.Visibility = Visibility.Collapsed;
             ShowMessage(text, "Try again", async () => await ConnectAsync());
         }

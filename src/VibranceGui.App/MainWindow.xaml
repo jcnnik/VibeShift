@@ -28,10 +28,8 @@
             <DockPanel VerticalAlignment="Top" Height="48" LastChildFill="False">
                 <Viewbox Width="18" Height="18" Margin="20,0,10,0" IsHitTestVisible="False">
                     <Canvas Width="18" Height="18">
-                        <Path Data="M9,1 A8,8 0 0 0 9,17 Z" Fill="#8896A3" />
-                        <Path Data="M9,1 A8,8 0 0 1 15.93,5 L9,9 Z" Fill="#E4574A" />
-                        <Path Data="M15.93,5 A8,8 0 0 1 15.93,13 L9,9 Z" Fill="#F0B63F" />
-                        <Path Data="M15.93,13 A8,8 0 0 1 9,17 V9 Z" Fill="#3F7FD6" />
+                        <Path Data="M8.25,1 A8,8 0 0 0 8.25,17 Z" Fill="#8896A3" />
+                        <Path Data="M9.75,1 A8,8 0 0 1 9.75,17 Z" Fill="#E8574A" />
                     </Canvas>
                 </Viewbox>
                 <TextBlock Text="vibranceGUI" FontWeight="SemiBold" Foreground="{DynamicResource OnPicture}" VerticalAlignment="Center" IsHitTestVisible="False" />
