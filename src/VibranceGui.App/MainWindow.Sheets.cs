@@ -234,7 +234,7 @@ internal sealed partial class MainWindow
         DisplayList.Children.Clear();
         foreach (var display in state.Displays)
         {
-            string note = !display.SupportsVibrance ? "not connected to an NVIDIA card"
+            string note = !display.SupportsVibrance ? "vibrance not available"
                 : display.Hdr switch { true => "HDR on, vibrance may have no effect", false => "HDR off", null => "ready" };
             var right = new TextBlock { Text = display.Primary ? $"main display, {note}" : note, VerticalAlignment = VerticalAlignment.Center };
             right.SetResourceReference(TextBlock.ForegroundProperty, "Mute");
