@@ -32,7 +32,9 @@ jobs:
 
       - name: Take the version from the tag
         if: startsWith(github.ref, 'refs/tags/v')
-        run: Add-Content $env:GITHUB_ENV "RELEASE_VERSION=$($env:GITHUB_REF_NAME.Substring(1))"
+        run: |
+          if ($env:GITHUB_REF_NAME -notmatch '^v\d+\.\d+\.\d+$') { throw "The window only understands versions like v3.0.1." }
+          Add-Content $env:GITHUB_ENV "RELEASE_VERSION=$($env:GITHUB_REF_NAME.Substring(1))"
 
       - name: Test
         run: |

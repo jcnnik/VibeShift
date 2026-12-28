@@ -22,7 +22,7 @@ internal static class Updates
     private const string Downloads = "https://github.com/jcnnik/vibranceGUI/releases/download/";
     private const string OldFolder = "vibranceGUI.old", NewFolder = "vibranceGUI.new";
 
-    private static readonly TimeSpan Rest = TimeSpan.FromHours(6);
+    private static readonly TimeSpan Rest = TimeSpan.FromHours(6), Retry = TimeSpan.FromMinutes(15);
 
     /// <summary>The package this copy came from: with .NET inside, or for PCs that have it.</summary>
     private static string Package => RuntimeEnvironment.GetRuntimeDirectory().StartsWith(AppContext.BaseDirectory, StringComparison.OrdinalIgnoreCase)
@@ -38,9 +38,11 @@ internal static class Updates
             if (File.GetLastWriteTimeUtc(answer) < DateTime.UtcNow - Rest)
             {
                 using var http = Client(TimeSpan.FromSeconds(10));
-                string json = await http.GetStringAsync(Latest);
                 Directory.CreateDirectory(folder);
-                await File.WriteAllTextAsync(answer, json);
+                // Counts as an attempt even if GitHub does not answer, so that not every opened card asks again.
+                if (!File.Exists(answer)) await File.WriteAllTextAsync(answer, "{}");
+                File.SetLastWriteTimeUtc(answer, DateTime.UtcNow - Rest + Retry);
+                await File.WriteAllTextAsync(answer, await http.GetStringAsync(Latest));
             }
             return Read(await File.ReadAllTextAsync(answer), Package, typeof(Updates).Assembly.GetName().Version!);
         }
@@ -108,21 +110,45 @@ internal static class Updates
         }
         catch
         {
+            bool allBack = true;
             foreach (string name in replaced)
             {
                 string target = Path.Combine(folder, name), before = Path.Combine(old, name);
-                if (File.Exists(before)) File.Move(before, target, overwrite: true);
-                else File.Delete(target);
+                try
+                {
+                    if (File.Exists(before)) File.Move(before, target, overwrite: true);
+                    else File.Delete(target);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    allBack = false; // The others still have to come back.
+                }
             }
-            RemoveLeftovers(folder);
+            if (allBack) RemoveLeftovers(folder);
             throw;
         }
         RemoveLeftovers(folder);
     }
 
-    /// <summary>The files of the last version can be deleted only after it has ended, so the next start tries again.</summary>
+    /// <summary>
+    /// The files of the last version can be deleted only after it has ended, so the next start tries again. If an update
+    /// was interrupted, what it had already moved away comes back first.
+    /// </summary>
     public static void RemoveLeftovers(string folder)
     {
+        string old = Path.Combine(folder, OldFolder);
+        try
+        {
+            foreach (string file in Directory.Exists(old) ? Directory.GetFiles(old) : [])
+            {
+                string target = Path.Combine(folder, Path.GetFileName(file));
+                if (!File.Exists(target)) File.Move(file, target);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return; // Without them the program may be incomplete, so they have to stay.
+        }
         foreach (string name in new[] { NewFolder, OldFolder })
         {
             string path = Path.Combine(folder, name);

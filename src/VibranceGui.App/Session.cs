@@ -59,6 +59,9 @@ internal sealed class Session : IDisposable
     public void Attach(IAgentLink link, AgentState state, string? select)
     {
         Detach();
+        // What was changed without a connection belongs to the old selection, which may not be the new one.
+        _settling.Stop();
+        _unsent = Edited = null;
         _link = link;
         link.StateChanged += Accept;
         link.ShowRequested += () => ShowRequested?.Invoke();
@@ -189,7 +192,7 @@ internal sealed class Session : IDisposable
     {
         if (_dragging() || _sending) return; // Ticks again.
         _settling.Stop();
-        Edited = null;
+        _unsent = Edited = null;
         LevelChanged?.Invoke();
     }
 }

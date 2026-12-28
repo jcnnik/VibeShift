@@ -25,7 +25,10 @@ public sealed record ControllerState(Profile? Game, ImmutableArray<DisplayState>
 /// </summary>
 public sealed class VibranceController
 {
-    /// <summary>Alt+Tab puts the task switcher in front for a moment. This is long enough to skip over it.</summary>
+    /// <summary>
+    /// Alt+Tab puts the task switcher in front for a moment. This is long enough to skip over it. Only leaving a game
+    /// has to wait, a game that comes to the front gets its level at once.
+    /// </summary>
     public static readonly TimeSpan ForegroundDelay = TimeSpan.FromMilliseconds(150);
 
     /// <summary>Limits driver writes while a slider is being dragged.</summary>
@@ -33,6 +36,9 @@ public sealed class VibranceController
 
     /// <summary>Windows sends several notifications per change, and the driver needs a moment to settle.</summary>
     public static readonly TimeSpan DisplayDelay = TimeSpan.FromMilliseconds(750);
+
+    /// <summary>Some games open on one display and then move to another, which raises no event.</summary>
+    public static readonly TimeSpan ThirdLook = TimeSpan.FromSeconds(3);
 
     public static readonly TimeSpan LongestPreview = TimeSpan.FromSeconds(30);
 
@@ -72,6 +78,7 @@ public sealed class VibranceController
     private TimeSpan? _evaluateAt;
     private TimeSpan? _enumerateAt;
     private TimeSpan? _previewEnd;
+    private TimeSpan? _secondLookAt, _thirdLookAt;
 
     public VibranceController(
         IDisplayBackend backend,
@@ -103,7 +110,7 @@ public sealed class VibranceController
     {
         get
         {
-            TimeSpan? next = Earlier(_evaluateAt, Earlier(_enumerateAt, _previewEnd));
+            TimeSpan? next = Earlier(Earlier(_evaluateAt, Earlier(_secondLookAt, _thirdLookAt)), Earlier(_enumerateAt, _previewEnd));
             foreach (var display in _displays.Values) next = Earlier(next, display.Attached ? display.RetryAt : null);
             if (next is not { } at) return null;
             var wait = at - Now;
@@ -132,7 +139,7 @@ public sealed class VibranceController
         if (!Running) return;
         _window = null;
         _preview = null;
-        _evaluateAt = _enumerateAt = _previewEnd = null;
+        _evaluateAt = _enumerateAt = _previewEnd = _secondLookAt = _thirdLookAt = null;
         foreach (var display in _displays.Values) display.FailedTarget = null; // One last attempt without waiting.
         Apply();
         Running = false;
@@ -163,6 +170,12 @@ public sealed class VibranceController
         if (!Running) return;
         _missingWindow = 0;
         Schedule(ForegroundDelay);
+        if (Guard(_foreground.Read, null, "Reading the foreground window failed") is { InPlace: true } window && _games.ContainsKey(window.ExeName))
+        {
+            // At once, and again when the window has certainly found its place.
+            _secondLookAt = Now + ForegroundDelay;
+            _evaluateAt = Now;
+        }
         // Someone is using the PC, which is a good moment to look for displays that did not answer before. Not more often
         // than once a minute after giving up, because it may be that there is nothing to find.
         if (_incomplete && (_enumerateAt is not null || Now - _enumeratedAt >= LongestRetry))
@@ -216,6 +229,16 @@ public sealed class VibranceController
             apply = true;
         }
         if (_evaluateAt <= now) apply = true;
+        if (_secondLookAt <= now)
+        {
+            _secondLookAt = null;
+            apply = true;
+        }
+        if (_thirdLookAt <= now)
+        {
+            _thirdLookAt = null;
+            apply = true;
+        }
         foreach (var display in _displays.Values) apply |= display.Attached && display.RetryAt <= now;
         if (!apply) return;
         // Something else may be due while a focus change is still waiting out its delay. Leave that one alone.
@@ -326,9 +349,9 @@ public sealed class VibranceController
         {
             if (!string.Equals(entry.DisplayId, info.Id, StringComparison.OrdinalIgnoreCase)) continue;
             _leftovers = _leftovers.Remove(entry);
-            if (entry.Range != info.Range || entry.Applied != info.Current) return; // Changed since then, so not ours any more.
+            if (entry.Range != info.Range || (entry.Applied != info.Current && entry.Previous != info.Current)) return; // Changed since then, so not ours any more.
             display.Baseline = entry.Restore;
-            display.GameValue = entry.Applied;
+            display.GameValue = info.Current;
             _log($"{info.Name} still had a game level from an earlier run that did not end cleanly.");
             return;
         }
@@ -351,7 +374,11 @@ public sealed class VibranceController
             {
                 if (display.GameValue is null) RememberDesktopValue(display);
                 display.Target = display.Info.Range.FromLevel(display.InPreview ? _preview!.Value.Level : game!.Level);
-                display.GameValue = display.Target;
+                if (display.GameValue != display.Target)
+                {
+                    display.PreviousGameValue = display.GameValue is null ? null : display.Held;
+                    display.GameValue = display.Target;
+                }
             }
             else
             {
@@ -369,6 +396,8 @@ public sealed class VibranceController
         }
         SaveRecovery();
 
+        if (game is null) _secondLookAt = _thirdLookAt = null;
+        else if (State.Game?.Id != game.Id) _thirdLookAt = Now + ThirdLook;
         Publish(game);
     }
 
@@ -450,7 +479,7 @@ public sealed class VibranceController
         {
             int desktop = DesktopValue(display);
             if (display.GameValue is int value && value != desktop)
-                entries = entries.Add(new RecoveryEntry(display.Info.Id, desktop, value, display.Info.Range));
+                entries = entries.Add(new RecoveryEntry(display.Info.Id, desktop, value, display.Info.Range, display.PreviousGameValue));
         }
         if (entries.AsSpan().SequenceEqual(_savedRecovery.AsSpan())) return;
         try
@@ -531,6 +560,12 @@ public sealed class VibranceController
         /// </summary>
         public int? GameValue;
 
+        /// <summary>What the driver had when <see cref="GameValue"/> replaced another game level.</summary>
+        public int? PreviousGameValue;
+
+        /// <summary>The last value that was certain. Unlike <see cref="Value"/>, it stays when a write fails.</summary>
+        public int Held;
+
         public int Target;
         public string? Error;
         public int? FailedTarget;
@@ -539,7 +574,7 @@ public sealed class VibranceController
 
         public void Settle(int value)
         {
-            Value = value;
+            Value = Held = value;
             Error = null;
             FailedTarget = null;
             RetryAt = null;

@@ -25,7 +25,8 @@ public interface IDisplayBackend
 /// <param name="ExeName">File name of the program in front, or empty if it could not be found out.</param>
 /// <param name="GdiDisplayName">The display most of the window is on.</param>
 /// <param name="Certain">False if the program could not be found out yet and it is worth looking again in a moment.</param>
-public sealed record ForegroundWindow(string ExeName, string GdiDisplayName, bool Certain = true);
+/// <param name="InPlace">False while the window is still coming back from being minimized. Its display may be wrong then.</param>
+public sealed record ForegroundWindow(string ExeName, string GdiDisplayName, bool Certain = true, bool InPlace = true);
 
 public interface IForegroundSource
 {

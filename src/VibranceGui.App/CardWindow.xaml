@@ -70,7 +70,7 @@
                     </DockPanel>
                 </ToggleButton>
                 <ScrollViewer x:Name="ListArea" Height="0" VerticalScrollBarVisibility="Hidden" Focusable="False">
-                    <StackPanel x:Name="Games" Margin="8,0,8,8" />
+                    <StackPanel x:Name="Games" KeyboardNavigation.TabNavigation="None" KeyboardNavigation.DirectionalNavigation="None" Margin="8,0,8,8" />
                 </ScrollViewer>
                 <Button x:Name="UpdateRow" Style="{StaticResource RowButton}" Margin="8,0,8,8" Click="OnOpenWindow" Visibility="Collapsed" />
             </StackPanel>

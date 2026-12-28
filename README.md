@@ -42,7 +42,7 @@ Good to know:
 - 0% is the normal picture and 100% is as much colour as the driver can add. The NVIDIA Control Panel, the original vibranceGUI and the probe call the same two points 50% and 100%, so 50% here is 75% there.
 - Without a fixed desktop level, each display goes back to exactly what it had before the game.
 - If the agent is killed while a game is active, it repairs the level at its next start.
-- A game that moves to another display is followed when you finish dragging it or when it gets focus again. Moving it with Win+Shift+Arrow alone is not noticed.
+- A game that moves to another display is followed when you finish dragging it, when it gets focus again and once three seconds after it came to the front. Moving it later with Win+Shift+Arrow alone is not noticed.
 - Two games whose programs have the same file name cannot be told apart.
 
 Settings are in `%APPDATA%\vibranceGUI`. The settings of the original are taken over at the first start, and its files stay as they are. If the original is running, the window offers to close it. If Windows still starts the original, the window offers to start this version in its place.
@@ -114,7 +114,7 @@ Everything but the window also compiles on Linux. The tests run there too; those
 .\tools\measure-idle.ps1
 ```
 
-This compares memory, CPU time and context switches of the running agent over one minute. The build on GitHub does the same with a display that only exists in memory. It fails if the agent uses more than 20 MB of private memory or 50 ms of CPU time in that minute. On a PC with Windows 11 it was 3.8 MB and no measurable CPU time, with a display that only exists in memory. The summary of each build shows its numbers.
+This compares memory, CPU time and context switches of the running agent over one minute. The build on GitHub does the same with a display that only exists in memory. It fails if the agent uses more than 20 MB of private memory or 50 ms of CPU time in that minute. On a PC with Windows 11, an RTX 5080 and two displays it was 6.3 MB and no measurable CPU time. The summary of each build shows its numbers.
 
 ## Licence
 

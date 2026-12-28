@@ -177,6 +177,16 @@ Test("a bad download changes nothing", () => InFolder(folder =>
     }
 }));
 
+Test("an interrupted update is repaired", () => InFolder(folder =>
+{
+    string before = Content(folder), old = Path.Combine(folder, "vibranceGUI.old");
+    Directory.CreateDirectory(old);
+    Directory.CreateDirectory(Path.Combine(folder, "vibranceGUI.new"));
+    File.Move(Path.Combine(folder, "vibranceGUI.Agent.exe"), Path.Combine(old, "vibranceGUI.Agent.exe"));
+    Updates.RemoveLeftovers(folder);
+    Check(Content(folder) == before && !Directory.Exists(old), Content(folder));
+}));
+
 Test("if one file cannot be replaced, all stay as they were", () => InFolder(folder =>
 {
     if (!OperatingSystem.IsWindows()) return; // Only there an open file cannot be moved.

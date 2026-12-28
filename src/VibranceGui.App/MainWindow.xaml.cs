@@ -34,7 +34,7 @@ internal sealed partial class MainWindow : Window
     private HashSet<string> _runningNames = [];
     private readonly HashSet<string> _dismissed = [];
     private Update? _update;
-    private bool _updating;
+    private bool _updating, _connecting;
     private Action? _messageAction;
 
     public MainWindow()
@@ -62,6 +62,8 @@ internal sealed partial class MainWindow : Window
     /// <returns>False if another window is open already and this one is not needed.</returns>
     public async Task<bool> ConnectAsync()
     {
+        if (_connecting) return true; // Two at once would take each other for another window.
+        _connecting = true;
         AgentClient? client = null;
         try
         {
@@ -94,6 +96,10 @@ internal sealed partial class MainWindow : Window
                 _ => ("No connection to the background part", ex.Message),
             };
             ShowProblem(title, text, "Try again", Reconnect);
+        }
+        finally
+        {
+            _connecting = false;
         }
         return true;
     }
@@ -396,6 +402,7 @@ internal sealed partial class MainWindow : Window
     {
         if (_update is not { } update) return;
         _update = null;
+        _updating = true; // The window stays until the new version has started.
         ShowMessage($"Installing version {update.Version}");
         try
         {
@@ -403,15 +410,24 @@ internal sealed partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException or InvalidDataException)
         {
+            _updating = false;
             ShowMessage($"The update was not installed. {ex.Message}", "Open GitHub", () => OpenPage(Updates.Page));
             return;
         }
         // The new version is in place. Its agent can start only after the old one has put the displays back.
-        _updating = true;
         _session.Flush();
         await _session.QuitAgentAsync();
         await OriginalProgram.WaitForEndAsync();
-        CardWindow.StartWindow();
+        _updating = false;
+        try
+        {
+            CardWindow.StartWindow();
+        }
+        catch (Win32Exception ex)
+        {
+            ShowMessage($"Version {update.Version} is installed, but Windows did not start it. {ex.Message}", "Try again", CardWindow.StartWindow);
+            return;
+        }
         Close();
     }
 
@@ -513,6 +529,7 @@ internal sealed partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
+        e.Cancel = _updating;
         _session.Flush();
         base.OnClosing(e);
     }

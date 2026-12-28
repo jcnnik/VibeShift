@@ -28,7 +28,7 @@ public interface IHotkey
 /// </summary>
 public sealed class AgentCore
 {
-    private const string SaveProblem = "The settings cannot be saved: ";
+    private const string SaveProblem = "The settings cannot be saved: ", HotkeyProblem = "The pause hotkey does not work: ";
     private static readonly TimeSpan SaveDelay = TimeSpan.FromSeconds(1);
 
     private readonly SettingsStore _store;
@@ -44,6 +44,7 @@ public sealed class AgentCore
     private TimeSpan? _saveAt;
     private string? _notice;
     private bool _mayWrite = true;
+    private bool _saveFailed;
     private bool _paused;
 
     public AgentCore(
@@ -132,7 +133,7 @@ public sealed class AgentCore
         }
         catch (AgentException ex)
         {
-            _notice ??= $"The pause hotkey does not work: {ex.Message}";
+            _notice ??= HotkeyProblem + ex.Message;
             _log("Pause hotkey: " + ex.Message);
         }
 
@@ -145,7 +146,7 @@ public sealed class AgentCore
     {
         Controller.StateChanged -= Changed; // Nobody needs to see the display levels go away.
         Controller.Stop();
-        if (_saveAt is not null) Save();
+        if (_saveAt is not null || _saveFailed) Save();
         foreach (var client in _clients.ToArray()) client.Send(new AgentMessage { Event = Protocol.QuitEvent });
     }
 
@@ -238,7 +239,9 @@ public sealed class AgentCore
                     SetAutostart(request.Enabled ?? throw Missing("enabled"));
                     break;
                 case Protocol.SetPauseHotkey:
-                    Change(_settings with { PauseHotkey = _hotkey.Set(request.Hotkey) });
+                    string? hotkey = _hotkey.Set(request.Hotkey);
+                    if (_notice?.StartsWith(HotkeyProblem, StringComparison.Ordinal) == true) _notice = null;
+                    Change(_settings with { PauseHotkey = hotkey });
                     break;
                 case Protocol.Show:
                     return new AgentMessage { Id = request.Id, Ok = true, Shown = ShowWindow(client) };
@@ -295,11 +298,13 @@ public sealed class AgentCore
         try
         {
             _store.Save(_settings);
+            _saveFailed = false;
             if (notice?.StartsWith(SaveProblem, StringComparison.Ordinal) == true) notice = null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             notice = SaveProblem + ex.Message;
+            _saveFailed = true;
         }
         if (notice == _notice) return;
         _notice = notice;

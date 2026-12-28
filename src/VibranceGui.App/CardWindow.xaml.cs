@@ -170,9 +170,18 @@ internal sealed partial class CardWindow : Window
         bool open = ListButton.IsChecked == true;
         double height = Math.Min(Games.Children.Count, MostRows) * RowHeight + (Games.Children.Count > MostRows ? 0 : 8);
         Turn.Angle = open ? 180 : 0;
+        LetKeysIntoList(open);
         // Automatic would show it for a moment while the list opens or closes.
         ListArea.VerticalScrollBarVisibility = open && Games.Children.Count > MostRows ? ScrollBarVisibility.Auto : ScrollBarVisibility.Hidden;
         ListArea.Glide(HeightProperty, open ? height : 0, 110);
+    }
+
+    /// <summary>The closed list is only zero pixels high, so the Tab key would still find its rows.</summary>
+    private void LetKeysIntoList(bool open)
+    {
+        var mode = open ? KeyboardNavigationMode.Continue : KeyboardNavigationMode.None;
+        KeyboardNavigation.SetTabNavigation(Games, mode);
+        KeyboardNavigation.SetDirectionalNavigation(Games, mode);
     }
 
     private void OnOpenWindow(object sender, RoutedEventArgs e)
@@ -269,6 +278,7 @@ internal sealed partial class CardWindow : Window
             _session.Detach();
             ListButton.IsChecked = false;
             Turn.Angle = 0;
+            LetKeysIntoList(false);
             ListArea.Glide(HeightProperty, 0, 0);
             _unused.Interval = TimeSpan.FromMinutes(1);
             _unused.Start();

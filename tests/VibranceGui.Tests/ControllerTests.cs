@@ -97,6 +97,56 @@ internal static class ControllerTests
     }
 
     [Test]
+    private static void A_game_gets_its_level_at_once_but_leaving_it_waits()
+    {
+        var rig = new Rig().Start();
+        rig.Raise("game.exe");
+        rig.Advance(1);
+        Check.Equal(80, rig.Oled.Value);
+        rig.Raise("explorer.exe");
+        rig.Advance(100);
+        Check.Equal(80, rig.Oled.Value);
+        rig.Advance(60);
+        Check.Equal(50, rig.Oled.Value);
+    }
+
+    [Test]
+    private static void A_game_that_is_being_restored_does_not_light_up_the_wrong_display()
+    {
+        var rig = new Rig().Start();
+        rig.Foreground.Window = new("game.exe", D1, InPlace: false);
+        rig.Controller.NotifyForegroundChanged();
+        rig.Advance(20);
+        rig.FocusSilently("game.exe", D2);
+        rig.Settle();
+        Check.Sequence(["office=80"], rig.Backend.Writes);
+    }
+
+    [Test]
+    private static void A_game_that_moves_after_its_start_is_followed()
+    {
+        var rig = new Rig().Start();
+        rig.Focus("game.exe");
+        rig.FocusSilently("game.exe", D2);
+        rig.Advance(3100);
+        Check.Equal((50, 80), (rig.Oled.Value, rig.Office.Value));
+        Check.Equal(null, rig.Controller.NextWake);
+    }
+
+    [Test]
+    private static void A_crash_before_the_second_game_level_was_written_is_repaired()
+    {
+        var rig = new Rig().Start();
+        rig.Focus("game.exe");
+        rig.Oled.RejectWrites = true;
+        rig.Focus("other.exe");
+        rig.Oled.RejectWrites = false;
+        Check.Equal(80, rig.Oled.Value);
+        rig.CrashAndRestart().Start();
+        Check.Equal(50, rig.Oled.Value);
+    }
+
+    [Test]
     private static void Start_applies_a_fixed_desktop_level_to_all_displays()
     {
         var rig = new Rig(desktop: 60, oled: 70, office: 60);
@@ -227,8 +277,8 @@ internal static class ControllerTests
         rig.Controller.Start();
         Check.Equal(null, rig.Controller.NextWake);
         rig.Focus("game.exe");
+        Check.Equal(1, rig.Advance(24 * 3600 * 1000.0)); // The last look, and then nothing for as long as the game runs.
         Check.Equal(null, rig.Controller.NextWake);
-        Check.Equal(0, rig.Advance(24 * 3600 * 1000.0));
         rig.Focus("explorer.exe");
         rig.ChangeDisplays();
         rig.Controller.Preview(70, TimeSpan.FromSeconds(1));
@@ -240,11 +290,11 @@ internal static class ControllerTests
     }
 
     [Test]
-    private static void One_focus_change_costs_one_wake_up()
+    private static void A_game_costs_three_wake_ups()
     {
         var rig = new Rig().Start();
         for (int i = 0; i < 5; i++) rig.Raise("game.exe");
-        Check.Equal(1, rig.Advance(60_000));
+        Check.Equal(3, rig.Advance(60_000)); // One for the level and two to see whether the window has moved.
     }
 
     [Test]
@@ -279,7 +329,7 @@ internal static class ControllerTests
         rig.Focus("game.exe");
         rig.Raise(null);
         // Looks again a few times and then leaves it at that. The lock screen can last for hours.
-        Check.True(rig.Advance(10 * 3600 * 1000.0) <= 5);
+        Check.True(rig.Advance(10 * 3600 * 1000.0) <= 7);
         Check.Equal(80, rig.Oled.Value);
         Check.Equal(null, rig.Controller.NextWake);
         rig.Focus("explorer.exe");

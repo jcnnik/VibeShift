@@ -1,22 +1,22 @@
-The first release of this fork. It is a new application on .NET 10 that keeps the idea of the original vibranceGUI.
+A round of careful testing on a real PC. If you have version 3.0.0, click "Update" in the window.
 
-**Which file?**
+**Better**
+
+- A game gets its colours as soon as it comes to the front. Before, there was a wait of 0.15 seconds.
+- A game that moves to another display while it starts is followed.
+
+**Fixed**
+
+- If the PC or the program crashed while a level was being changed, a display could keep the level of the game.
+- An update that is interrupted is repaired at the next start, and the window stays open until an update is finished.
+- A level that was changed without a connection to the background process could end up at another game.
+- Settings that could not be saved are tried again when the program ends.
+- The Tab key no longer gets lost in the closed list of the tray card.
+- All files now have complete version information.
+
+**Which file for a new installation?**
 
 - `vibranceGUI-win-x64.zip` works everywhere and is the right one if you are not sure.
 - `vibranceGUI-win-x64-needs-dotnet-10.zip` is much smaller and needs the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 
-Unpack all files into one folder and start `vibranceGUI.exe`.
-
-**What it does**
-
-- Each game has its own vibrance level. By default only the display the game is on changes, and it goes back when you leave the game.
-- Levels go from 0% to 100%. 0% is the normal picture and 100% is as much colour as the driver can add. The original and NVIDIA start their scale at 50%.
-- A small agent runs in the background. In the test on GitHub it may use at most 20 MB.
-- If the original vibranceGUI is running or starts with Windows, the window offers to take over. Its games and levels are taken over as well.
-- New versions show up in the window and in the tray card, and one click installs them.
-
-**Good to know**
-
-- It needs an NVIDIA GPU and Windows 10 or 11. AMD, resolutions, gamma, brightness and contrast are not supported.
-- So far it has been tried on one PC with an RTX 5080 and two displays, one of them with HDR on.
-- The files are not signed, so Windows SmartScreen may warn at the first start.
+Unpack all files into one folder and start `vibranceGUI.exe`. The files are not signed, so Windows SmartScreen may warn at the first start.

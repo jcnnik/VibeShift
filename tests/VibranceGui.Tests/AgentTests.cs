@@ -112,6 +112,7 @@ internal static class AgentTests
         rig.Advance(1000);
         var saved = rig.Store.Load().Settings;
         Check.Equal((55, 92), (saved.DesktopLevel, saved.Profiles[0].Level));
+        rig.Advance(3000);
         Check.Equal(null, rig.Agent.NextWake);
     }
 
@@ -337,6 +338,19 @@ internal static class AgentTests
         rig.Advance(1100);
         Check.Equal(null, client.States.Last().Notice);
         Check.Equal(61, rig.Store.Load().Settings.DesktopLevel);
+    }
+
+    [Test]
+    private static void A_failed_save_is_tried_again_at_the_end()
+    {
+        using var rig = new AgentRig();
+        var client = rig.Connect();
+        Directory.CreateDirectory(rig.Store.FilePath + ".tmp"); // Nothing can be written there now.
+        client.Send(new() { Cmd = Protocol.SetDesktopLevel, Level = 60 });
+        rig.Advance(1100);
+        Directory.Delete(rig.Store.FilePath + ".tmp");
+        rig.Agent.Stop();
+        Check.Equal(60, rig.Store.Load().Settings.DesktopLevel);
     }
 
     [Test]

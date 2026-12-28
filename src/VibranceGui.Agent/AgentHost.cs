@@ -38,7 +38,7 @@ internal sealed unsafe class AgentHost : IHotkey
     private bool _quit;
     private int _warning;
     private nint _card;
-    private (int X, int Y, long Until)? _click;
+    private (int X, int Y, long Until, bool StartedAgain)? _click;
 
     public AgentHost(Options options, IDisplayBackend backend, string version, Action<string> log)
     {
@@ -184,6 +184,7 @@ internal sealed unsafe class AgentHost : IHotkey
 
             case Native.WmEndSession when wParam != 0:
                 Stop(); // Windows may end the process as soon as this returns.
+                _quit = true; // And if it does not, an agent that does nothing must not stay.
                 return 0;
 
             case Native.WmClose:
@@ -288,7 +289,7 @@ internal sealed unsafe class AgentHost : IHotkey
         // Windows lets only the program with the last click put a window in front, and that is this one.
         Native.AllowSetForegroundWindow(Native.AnyProcess);
         if (!PrepareCard(quiet: false)) return;
-        _click = (x, y, Environment.TickCount64 + 5000);
+        _click = (x, y, Environment.TickCount64 + 5000, false);
         PassClickOn();
     }
 
@@ -298,10 +299,16 @@ internal sealed unsafe class AgentHost : IHotkey
         Native.KillTimer(_window, CardTimerId);
         if (_click is not { } click) return;
         if (Native.FindWindowW(0, CardTitle) is var card and not 0) Native.PostMessageW(card, CardClickMessage, click.X, click.Y);
-        else if (Environment.TickCount64 < click.Until && PrepareCard(quiet: true)) // Starts it again if it has just ended.
+        else if (Environment.TickCount64 < click.Until)
         {
-            Native.SetTimer(_window, CardTimerId, 15, 0);
-            return;
+            // It may have just ended when the click came. But one that ends every time must not be started in a loop.
+            bool running = _card != 0 && Native.WaitForSingleObject(_card, 0) != 0;
+            if (running || (!click.StartedAgain && PrepareCard(quiet: true)))
+            {
+                if (!running) _click = click with { StartedAgain = true };
+                Native.SetTimer(_window, CardTimerId, 15, 0);
+                return;
+            }
         }
         _click = null;
     }

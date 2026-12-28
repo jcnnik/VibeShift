@@ -59,7 +59,11 @@ public sealed unsafe partial class ForegroundWatcher : IForegroundSource, IDispo
         monitor.Size = (uint)sizeof(MonitorInfo);
         string display = GetMonitorInfoW(MonitorFromWindow(window, NearestMonitor), &monitor) != 0 ? new string(monitor.Device) : "";
 
-        if (window == _cachedWindow && process == _cachedProcess) return new ForegroundWindow(_cachedName, display);
+        // Windows parks minimized windows far outside of all displays, and reports the focus before they are back.
+        Rect place;
+        bool inPlace = GetWindowRect(window, &place) != 0 && !(place.Left <= Parked && place.Top <= Parked);
+
+        if (window == _cachedWindow && process == _cachedProcess) return new ForegroundWindow(_cachedName, display, InPlace: inPlace);
 
         string name = ProcessNames.FileName(process) ?? "";
         if (WindowOwner.IsFrame(name)) name = ProcessNames.FileName(WindowOwner.AppInFrame(window)) ?? "";
@@ -68,7 +72,7 @@ public sealed unsafe partial class ForegroundWatcher : IForegroundSource, IDispo
         _cachedName = name;
         _cachedWindow = window;
         _cachedProcess = process;
-        return new ForegroundWindow(name, display);
+        return new ForegroundWindow(name, display, InPlace: inPlace);
     }
 
     public void Dispose()
@@ -94,6 +98,16 @@ public sealed unsafe partial class ForegroundWatcher : IForegroundSource, IDispo
     private const uint MoveEndEvent = 0x000B;
     private const uint OutOfContext = 0;
     private const uint NearestMonitor = 2;
+    private const int Parked = -32000;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left, Top, Right, Bottom;
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetWindowRect(nint window, Rect* place);
 
     /// <summary>MONITORINFOEXW.</summary>
     [StructLayout(LayoutKind.Sequential)]
