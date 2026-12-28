@@ -19,6 +19,7 @@ internal static unsafe partial class Native
     public const uint WmTimer = 0x0113;
     public const uint WmPowerBroadcast = 0x0218;
     public const uint WmHotkey = 0x0312;
+    public const uint WmMouseMove = 0x0200;
     public const uint NinSelect = 0x0400;
     public const uint NinKeySelect = 0x0401;
     public const nint ResumeAutomatic = 0x0012;
@@ -206,9 +207,6 @@ internal static unsafe partial class Native
 
     [LibraryImport("kernel32.dll")]
     public static partial uint WaitForSingleObject(nint handle, uint milliseconds);
-
-    [LibraryImport("kernel32.dll")]
-    public static partial int GetProcessTimes(nint process, long* created, long* ended, long* kernel, long* user);
 
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     public static partial nint FindWindowW(nint className, string title);

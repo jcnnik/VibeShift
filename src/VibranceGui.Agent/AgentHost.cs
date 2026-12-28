@@ -18,6 +18,8 @@ internal sealed unsafe class AgentHost : IHotkey
     private const string CardTitle = "vibranceGUI card";
     private const nuint TimerId = 1;
     private const nuint IconTimerId = 2;
+    private const nuint CardTimerId = 3;
+    private const uint CardClickMessage = 0x8000 + 2;
 
     private static AgentHost? s_current;
 
@@ -36,6 +38,7 @@ internal sealed unsafe class AgentHost : IHotkey
     private bool _quit;
     private int _warning;
     private nint _card;
+    private (int X, int Y, long Until)? _click;
 
     public AgentHost(Options options, IDisplayBackend backend, string version, Action<string> log)
     {
@@ -77,6 +80,7 @@ internal sealed unsafe class AgentHost : IHotkey
         {
             Stop();
             _tray?.Dispose();
+            if (_card != 0 && Native.FindWindowW(0, CardTitle) is var card and not 0) Native.PostMessageW(card, Native.WmClose, 0, 0);
             Native.DestroyWindow(_window);
             s_current = null;
         }
@@ -160,6 +164,10 @@ internal sealed unsafe class AgentHost : IHotkey
                 PlanIconRetry();
                 return 0;
 
+            case Native.WmTimer when (nuint)wParam == CardTimerId:
+                PassClickOn();
+                return 0;
+
             case Native.WmDisplayChange:
             case Native.WmPowerBroadcast when wParam == Native.ResumeAutomatic:
                 _core.Controller.NotifyDisplaysChanged();
@@ -194,6 +202,9 @@ internal sealed unsafe class AgentHost : IHotkey
             case Native.NinSelect:
             case Native.NinKeySelect:
                 ToggleCard(x, y);
+                break;
+            case Native.WmMouseMove:
+                PrepareCard(quiet: true);
                 break;
             case Native.WmContextMenu:
                 ShowMenu(x, y);
@@ -257,32 +268,46 @@ internal sealed unsafe class AgentHost : IHotkey
     }
 
     /// <summary>
-    /// The card belongs to the program of the window, so this process needs no memory for it. It closes itself as soon as
-    /// it loses the focus, which happens with the very click that is meant to close it. So this click must not open it
-    /// again.
+    /// The card belongs to the program of the window, so this process needs no memory for it. That program takes a while
+    /// to start. So it is started as soon as the mouse gets to the icon, waits hidden and ends when it is not needed.
     /// </summary>
-    private void ToggleCard(int x, int y)
+    /// <returns>False if it could not be started.</returns>
+    private bool PrepareCard(bool quiet)
     {
         if (_card != 0)
         {
-            if (Native.WaitForSingleObject(_card, 0) != 0)
-            {
-                // Usually it is closing already. This is for a card that never got the focus.
-                if (Native.FindWindowW(0, CardTitle) is var window and not 0) Native.PostMessageW(window, Native.WmClose, 0, 0);
-                return;
-            }
-            long created, ended, kernel, user;
-            bool justClosed = Native.GetProcessTimes(_card, &created, &ended, &kernel, &user) != 0 && DateTime.UtcNow - DateTime.FromFileTimeUtc(ended) < TimeSpan.FromMilliseconds(300);
+            if (Native.WaitForSingleObject(_card, 0) != 0) return true;
             Native.CloseHandle(_card);
-            _card = 0;
-            if (justClosed) return;
         }
+        _card = StartWindowExe(" --card", quiet);
+        return _card != 0;
+    }
+
+    private void ToggleCard(int x, int y)
+    {
+        // Windows lets only the program with the last click put a window in front, and that is this one.
         Native.AllowSetForegroundWindow(Native.AnyProcess);
-        _card = StartWindowExe($" --card {x} {y}");
+        if (!PrepareCard(quiet: false)) return;
+        _click = (x, y, Environment.TickCount64 + 5000);
+        PassClickOn();
+    }
+
+    /// <summary>The card decides itself whether a click opens or closes it. While it starts, the click has to wait.</summary>
+    private void PassClickOn()
+    {
+        Native.KillTimer(_window, CardTimerId);
+        if (_click is not { } click) return;
+        if (Native.FindWindowW(0, CardTitle) is var card and not 0) Native.PostMessageW(card, CardClickMessage, click.X, click.Y);
+        else if (Environment.TickCount64 < click.Until && PrepareCard(quiet: true)) // Starts it again if it has just ended.
+        {
+            Native.SetTimer(_window, CardTimerId, 15, 0);
+            return;
+        }
+        _click = null;
     }
 
     /// <returns>A handle to the new process, or 0 if it could not be started.</returns>
-    private nint StartWindowExe(string arguments)
+    private nint StartWindowExe(string arguments, bool quiet = false)
     {
         string path = Path.Combine(AppContext.BaseDirectory, WindowExe);
         Native.StartupInfo startup = default;
@@ -296,6 +321,7 @@ internal sealed unsafe class AgentHost : IHotkey
                 return process.Process;
             }
         }
+        if (quiet) return 0;
         _log($"The window could not be started: {path}");
         Warn($"The window of vibranceGUI could not be started:\n{path}");
         return 0;

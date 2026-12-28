@@ -63,12 +63,13 @@ A street that was modelled and rendered for this project, without third party ma
 
 ## The tray card
 
-A left click on the tray icon opens it, a right click shows the menu. It has the picture, the number, the scale, pause and a button for the window. "All games" unfolds the list. It closes as soon as it loses the focus and never stays on top of other windows.
+A left click on the tray icon opens it, a right click shows the menu. It has the picture, the number, the scale, pause and a button for the window. "All games" unfolds the list. It disappears as soon as it loses the focus and never stays on top of other windows.
 
 ## Motion
 
 - The number fades in briefly when another game is selected and when pause changes. Nothing flickers.
 - The picture follows the mouse by at most 7 pixels.
+- Nothing takes longer than 0.2 seconds, and everything reacts at once.
 - Nothing moves if Windows has animations turned off.
 
 ## Words
@@ -87,4 +88,4 @@ A left click on the tray icon opens it, a right click shows the menu. It has the
 
 ## Cost
 
-The window and the tray card are the same program. It runs only while one of them is open. The background process has no user interface apart from its icon and menu.
+The window and the tray card are the same program. It runs while one of them is open. For the card it starts as soon as the mouse gets to the tray icon, and it stays hidden for a minute after the card was used, or for ten seconds if nobody clicks. So the card is there right after the click. The background process has no user interface apart from its icon and menu.
