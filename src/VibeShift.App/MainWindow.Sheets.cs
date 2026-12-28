@@ -30,6 +30,9 @@ internal sealed partial class MainWindow
     /// <summary>Lists the running programs. The snapshot tool replaces it.</summary>
     internal Func<IReadOnlyList<RunningProgram>> ListRunning { get; set; } = RunningPrograms.List;
 
+    /// <summary>The snapshot tool must not touch the real one.</summary>
+    internal StartMenu StartMenu { get; set; } = new();
+
     // ---------------------------------------------------------------- open and close
 
     internal void OpenSheet(FrameworkElement sheet)
@@ -177,7 +180,7 @@ internal sealed partial class MainWindow
 
     private void FillSettings(AgentState state)
     {
-        AutostartSwitch.IsChecked = state.Autostart;
+        RefreshSwitches(state); // The entry in the Start menu may have been deleted by hand.
         if (!_recording) HotkeyButton.Content = state.PauseHotkey?.Replace("+", " + ") ?? "None";
         VersionText.Text = $"VibeShift {state.AgentVersion}";
 
@@ -195,7 +198,27 @@ internal sealed partial class MainWindow
         }
     }
 
-    private async void OnAutostart(object sender, RoutedEventArgs e) => await _session.SendAsync(l => l.SetAutostartAsync(AutostartSwitch.IsChecked == true));
+    /// <summary>The same two are in the settings and in what a new user sees first.</summary>
+    private void RefreshSwitches(AgentState state)
+    {
+        AutostartSwitch.IsChecked = FirstAutostart.IsChecked = state.Autostart;
+        StartMenuSwitch.IsChecked = FirstStartMenu.IsChecked = StartMenu.HasEntry;
+    }
+
+    private async void OnAutostart(object sender, RoutedEventArgs e) => await _session.SendAsync(l => l.SetAutostartAsync(((CheckBox)sender).IsChecked == true));
+
+    private void OnStartMenu(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            StartMenu.Set(((CheckBox)sender).IsChecked == true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            ShowMessage($"The Start menu could not be changed. {ex.Message}");
+        }
+        Refresh();
+    }
 
     private void OnHotkey(object sender, RoutedEventArgs e)
     {

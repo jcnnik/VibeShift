@@ -103,6 +103,8 @@
                 <TextBlock Text="Turn on the lights" FontFamily="{StaticResource NeonFont}" FontSize="50" Foreground="#DCD8F0" />
                 <TextBlock Text="Add a game. Its colours get stronger while you play, everything else stays as it is." FontSize="16" LineHeight="23" Foreground="{DynamicResource Mute}" TextWrapping="Wrap" Margin="0,12,0,22" />
                 <Button Style="{StaticResource PillButton}" Content="Browse for a program" HorizontalAlignment="Left" Click="OnBrowse" />
+                <CheckBox x:Name="FirstAutostart" Style="{StaticResource RowSwitch}" Content="Start with Windows" Tag="In the tray, without opening this window" Margin="0,26,0,0" Click="OnAutostart" />
+                <CheckBox x:Name="FirstStartMenu" Style="{StaticResource RowSwitch}" Content="Show in the Start menu" Tag="So that the Windows search finds it" Click="OnStartMenu" />
             </StackPanel>
             <Border Width="400" HorizontalAlignment="Right" VerticalAlignment="Bottom" Padding="22,18,22,10" CornerRadius="16" Background="{DynamicResource Glass}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                 <StackPanel>
@@ -176,7 +178,8 @@
                             </DockPanel>
 
                             <DockPanel x:Name="SettingsSheet" Visibility="Collapsed" LastChildFill="False">
-                                <CheckBox x:Name="AutostartSwitch" DockPanel.Dock="Top" Style="{StaticResource RowSwitch}" Content="Start with Windows" Tag="In the tray. Also adds it to the Start menu" Click="OnAutostart" />
+                                <CheckBox x:Name="AutostartSwitch" DockPanel.Dock="Top" Style="{StaticResource RowSwitch}" Content="Start with Windows" Tag="In the tray, without opening this window" Click="OnAutostart" />
+                                <CheckBox x:Name="StartMenuSwitch" DockPanel.Dock="Top" Style="{StaticResource RowSwitch}" Content="Show in the Start menu" Tag="So that the Windows search finds it" Click="OnStartMenu" />
                                 <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Height="58">
                                     <DockPanel>
                                         <Button x:Name="HotkeyButton" DockPanel.Dock="Right" Style="{StaticResource PillButton}" Height="36" Padding="14,0" Click="OnHotkey" PreviewKeyDown="OnHotkeyKey" LostKeyboardFocus="OnHotkeyLeft" AutomationProperties.Name="Pause shortcut" />

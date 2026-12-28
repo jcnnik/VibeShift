@@ -21,12 +21,14 @@ internal static class Program
 
     private static readonly BindingListener Bindings = new();
     private static string _folder = "";
+    private static StartMenu s_startMenu = null!;
 
     [STAThread]
     private static int Main(string[] args)
     {
         _folder = Path.GetFullPath(args.Length > 0 ? args[0] : "snapshots");
         Directory.CreateDirectory(_folder);
+        s_startMenu = new StartMenu(Directory.CreateTempSubdirectory("vibeshift-test-").FullName, Environment.ProcessPath!);
         PresentationTraceSources.Refresh();
         foreach (var source in new[] { PresentationTraceSources.DataBindingSource, PresentationTraceSources.ResourceDictionarySource })
         {
@@ -106,7 +108,14 @@ internal static class Program
         Save(window, "add-nothing");
         window.OpenSheet(window.SettingsSheet);
         Expect(window.DisplayList.Children[0] is StackPanel { Children: [TextBlock { Text: "MAG 272QP X24" }, ..] }, "the main display comes first");
+        Flip(window.StartMenuSwitch);
+        Expect(s_startMenu.HasEntry && agent.Calls.Count == 0, "the Start menu has nothing to do with autostart");
+        Flip(window.AutostartSwitch);
+        Expect(!agent.State.Autostart && s_startMenu.HasEntry, "autostart has nothing to do with the Start menu");
+        Flip(window.AutostartSwitch);
         Save(window, "settings");
+        Flip(window.StartMenuSwitch);
+        Expect(!s_startMenu.HasEntry && window.StartMenuSwitch.IsChecked == false, "remove it from the Start menu");
         window.Close();
 
         window = Open(agent = new FakeAgent(FakeAgent.Example(10)));
@@ -138,8 +147,19 @@ internal static class Program
         Expect(switched && !window.ProblemPanel.IsVisible, "the button of a problem");
         window.Close();
 
-        window = Open(new FakeAgent(FakeAgent.Example(0) with { DesktopLevel = null }));
+        window = Open(agent = new FakeAgent(FakeAgent.Example(0) with { DesktopLevel = null, Autostart = false }));
         Save(window, "first-start");
+        Flip(window.FirstAutostart);
+        Expect(agent.State.Autostart && !s_startMenu.HasEntry, "autostart at the first start");
+        Flip(window.FirstStartMenu);
+        Expect(s_startMenu.HasEntry && window.FirstAutostart.IsChecked == true, "Start menu at the first start");
+        s_startMenu.Set(false);
+        window.OpenSheet(window.SettingsSheet);
+        Expect(window.StartMenuSwitch.IsChecked == false, "notice an entry that was deleted by hand");
+        s_startMenu.Set(true);
+        window.OpenSheet(window.SettingsSheet);
+        Settle();
+        Expect(window.AutostartSwitch.IsChecked == true && window.StartMenuSwitch.IsChecked == true, "the settings show the same");
         window.Close();
     }
 
@@ -184,7 +204,7 @@ internal static class Program
 
     private static MainWindow Open(FakeAgent agent)
     {
-        var window = new MainWindow { ListRunning = () => Running, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+        var window = new MainWindow { ListRunning = () => Running, StartMenu = s_startMenu, WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
         window.Attach(agent, agent.State);
         window.Show();
         Settle();
@@ -195,6 +215,13 @@ internal static class Program
     {
         button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Settle();
+    }
+
+    /// <summary>What a click does with a switch.</summary>
+    private static void Flip(CheckBox box)
+    {
+        box.IsChecked = box.IsChecked != true;
+        Click(box);
     }
 
     /// <summary>Lets layout, animations and timers finish.</summary>

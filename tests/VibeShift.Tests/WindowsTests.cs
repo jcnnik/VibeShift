@@ -134,10 +134,9 @@ internal static class WindowsSmokeTests
     {
         Check.NeedsWindows();
         string root = @"Software\VibeShift-test-" + Guid.NewGuid().ToString("N");
-        string menu = Directory.CreateTempSubdirectory("vibeshift-test-").FullName;
         try
         {
-            var autostart = new Autostart(@"C:\v\VibeShift.Agent.exe", root, menu);
+            var autostart = new Autostart(@"C:\v\VibeShift.Agent.exe", root);
             Check.True(!autostart.IsEnabled);
             autostart.Set(true);
             Check.True(autostart.IsEnabled);
@@ -149,12 +148,10 @@ internal static class WindowsSmokeTests
             autostart.Set(false);
             autostart.Set(false);
             Check.True(!autostart.IsEnabled);
-            Check.Equal(@"C:\v\VibeShift.exe", ShortcutTarget(Path.Combine(menu, "VibeShift.lnk")));
         }
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
-            Directory.Delete(menu, recursive: true);
         }
     }
 
@@ -163,10 +160,9 @@ internal static class WindowsSmokeTests
     {
         Check.NeedsWindows();
         string root = @"Software\VibeShift-test-" + Guid.NewGuid().ToString("N");
-        string menu = Directory.CreateTempSubdirectory("vibeshift-test-").FullName;
         try
         {
-            var autostart = new Autostart(@"C:\v\VibeShift.Agent.exe", root, menu);
+            var autostart = new Autostart(@"C:\v\VibeShift.Agent.exe", root);
             Check.True(!autostart.StartsAnother);
             using (var run = Registry.CurrentUser.CreateSubKey(root + @"\Run")) run.SetValue("vibranceGUI", "\"C:\\old\\vibranceGUI.exe\" -minimized");
             Check.Equal((false, true), (autostart.IsEnabled, autostart.StartsAnother));
@@ -176,22 +172,45 @@ internal static class WindowsSmokeTests
             autostart.Set(true);
             Check.Equal((true, false), (autostart.IsEnabled, autostart.StartsAnother));
             using (var run = Registry.CurrentUser.OpenSubKey(root + @"\Run")) Check.Sequence(["VibeShift"], run!.GetValueNames());
-            new Autostart(@"C:\moved\VibeShift.Agent.exe", root, menu).Set(true);
+            new Autostart(@"C:\moved\VibeShift.Agent.exe", root).Set(true);
             Check.Equal((false, true), (autostart.IsEnabled, autostart.StartsAnother));
-            Check.Equal(@"C:\moved\VibeShift.exe", ShortcutTarget(Path.Combine(menu, "VibeShift.lnk")));
         }
         finally
         {
             Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
-            Directory.Delete(menu, recursive: true);
         }
     }
 
-    /// <summary>Read by Windows itself and not by the code that wrote it.</summary>
-    private static string ShortcutTarget(string file)
+    [Test]
+    private static void The_start_menu_entry_opens_the_program()
     {
-        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
-        return shell.CreateShortcut(file).TargetPath;
+        Check.NeedsWindows();
+        string folder = Directory.CreateTempSubdirectory("vibeshift-test-").FullName;
+        try
+        {
+            var menu = new StartMenu(folder, @"C:\v\VibeShift.exe");
+            Check.True(!menu.HasEntry);
+            menu.Set(true);
+            Check.True(menu.HasEntry);
+            Check.Equal(@"C:\v\VibeShift.exe", Target());
+            new StartMenu(folder, @"C:\moved ü\VibeShift.exe").Set(true);
+            Check.Equal(@"C:\moved ü\VibeShift.exe", Target());
+            menu.Set(false);
+            menu.Set(false);
+            Check.True(!menu.HasEntry);
+            Check.Throws<IOException>(() => new StartMenu(Path.Combine(folder, "missing"), @"C:\v\VibeShift.exe").Set(true));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+
+        // Read by Windows itself and not by the code that wrote it.
+        string Target()
+        {
+            dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+            return shell.CreateShortcut(Path.Combine(folder, "VibeShift.lnk")).TargetPath;
+        }
     }
 
     [Test]

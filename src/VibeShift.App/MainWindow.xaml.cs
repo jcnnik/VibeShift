@@ -164,6 +164,7 @@ internal sealed partial class MainWindow : Window
         else FillTiles(state);
 
         RefreshLevel();
+        RefreshSwitches(state);
         RefreshSheet();
         RefreshStateMessage(state);
     }

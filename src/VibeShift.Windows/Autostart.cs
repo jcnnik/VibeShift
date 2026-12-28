@@ -5,8 +5,7 @@ namespace VibeShift.Windows;
 
 /// <summary>
 /// The entry in the current user's Run key. The original vibranceGUI has one of its own. Only one of the two
-/// programs can run, so switching this one on removes the other entry. It also puts the window into the Start menu, where
-/// it stays when autostart is switched off, because then it is needed even more.
+/// programs can run, so switching this one on removes the other entry.
 /// </summary>
 public sealed class Autostart : IAutostart
 {
@@ -15,21 +14,15 @@ public sealed class Autostart : IAutostart
 
     private readonly string _runKey;
     private readonly string _approvalKey;
-    private readonly string _startMenu;
-    private readonly string _window;
 
-    public Autostart(string exePath)
-        : this(exePath, CurrentVersion, Environment.GetFolderPath(Environment.SpecialFolder.Programs, Environment.SpecialFolderOption.Create)) { }
+    public Autostart(string exePath) : this(exePath, CurrentVersion) { }
 
     /// <param name="root">Another place in the registry, for tests.</param>
-    /// <param name="startMenu">The folder for the entry in the Start menu.</param>
-    internal Autostart(string exePath, string root, string startMenu)
+    internal Autostart(string exePath, string root)
     {
         Command = $"\"{exePath}\"";
         _runKey = root + @"\Run";
         _approvalKey = root + @"\Explorer\StartupApproved\Run";
-        _startMenu = startMenu;
-        _window = Path.Combine(Path.GetDirectoryName(exePath) ?? "", "VibeShift.exe");
     }
 
     internal string Command { get; }
@@ -63,7 +56,6 @@ public sealed class Autostart : IAutostart
         // The user wants it on again, whatever was chosen in the Task Manager before.
         using var approval = Registry.CurrentUser.OpenSubKey(_approvalKey, writable: true);
         approval?.DeleteValue(EntryName, throwOnMissingValue: false);
-        Shortcut.Create(Path.Combine(_startMenu, "VibeShift.lnk"), _window); // Last, because autostart works without it.
     }
 
     /// <summary>

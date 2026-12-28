@@ -61,7 +61,7 @@ A street that was modelled and rendered for this project, without third party ma
 - Adding a game and the settings slide in from the right. Escape closes them.
 - Messages are in a bar below the title bar. Without a connection to the background process there is nothing else to show, so the problem takes the place of the controls, with one button.
 - A new version is a message in the window and a line at the bottom of the tray card. It never installs itself.
-- Without games there is no empty list. The street is dark, and the window asks for the first game.
+- Without games there is no empty list. The street is dark, and the window asks for the first game. Below that are the switches for the start with Windows and for the Start menu, both off. The same two are in the settings, and neither changes the other.
 
 ## The tray card
 
