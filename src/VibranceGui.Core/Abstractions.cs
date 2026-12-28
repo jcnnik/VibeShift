@@ -1,0 +1,30 @@
+namespace VibranceGui.Core;
+
+/// <summary>A connected display.</summary>
+/// <param name="Id">Stays the same across restarts and cable changes where Windows allows it.</param>
+/// <param name="GdiName">Current Windows name such as \\.\DISPLAY1. Can change with every topology change.</param>
+/// <param name="Range">Unusable if the vibrance of this display cannot be controlled.</param>
+/// <param name="Current">Driver value at the time of the enumeration.</param>
+/// <param name="Hdr">Null if Windows did not say.</param>
+public sealed record DisplayInfo(string Id, string GdiName, string Name, NativeRange Range, int Current, bool? Hdr = null, bool Primary = false);
+
+/// <summary>Access to the display driver. Values are driver values, not percent.</summary>
+public interface IDisplayBackend
+{
+    /// <summary>Asks the driver again on every call. Throws if the driver is unavailable.</summary>
+    IReadOnlyList<DisplayInfo> GetDisplays();
+
+    bool TryRead(string displayId, out int value);
+
+    bool TryWrite(string displayId, int value, out string? error);
+}
+
+/// <param name="ExeName">File name of the program in front, or empty if it could not be found out.</param>
+/// <param name="GdiDisplayName">The display most of the window is on.</param>
+public sealed record ForegroundWindow(string ExeName, string GdiDisplayName);
+
+public interface IForegroundSource
+{
+    /// <summary>Null while Windows reports no foreground window, which happens for moments during a switch.</summary>
+    ForegroundWindow? Read();
+}
