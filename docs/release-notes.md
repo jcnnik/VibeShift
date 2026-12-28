@@ -1,4 +1,8 @@
-The first release of VibeShift. It gives your games more colour with the digital vibrance of your NVIDIA GPU, and puts everything back when you leave them.
+VibeShift gives your games more colour with the digital vibrance of your NVIDIA GPU, and puts everything back when you leave them.
+
+**New in 1.0.1**
+
+- If the tray icon is in the menu with the hidden icons, that menu no longer covers the card for half a second. It is out of the way as soon as the card opens.
 
 VibeShift is made by Verix and based on [vibranceGUI by juv](https://github.com/juv/vibranceGUI). It has new code, a new window and a name of its own.
 

@@ -65,7 +65,7 @@ A street that was modelled and rendered for this project, without third party ma
 
 ## The tray card
 
-A left click on the tray icon opens it, a right click shows the menu. It has the picture, the number, the scale, pause and a button for the window. "All games" unfolds the list. It disappears as soon as it loses the focus and never stays on top of other windows.
+A left click on the tray icon opens it, a right click shows the menu. It has the picture, the number, the scale, pause and a button for the window. "All games" unfolds the list. It disappears as soon as it loses the focus and never stays on top of other windows. If the icon is in the menu with the hidden icons, that menu closes as soon as the card is there.
 
 ## Motion
 

@@ -235,6 +235,7 @@ internal sealed partial class CardWindow : Window
         if (connected)
         {
             OpenAt(x, y);
+            HideIconMenu();
             if (await Updates.FindAsync() is { } update) ShowUpdate(update);
             return;
         }
@@ -255,6 +256,16 @@ internal sealed partial class CardWindow : Window
         if (!Drawing.MayMove) return;
         Root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(80)) { FillBehavior = FillBehavior.Stop });
         Rise.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(Root.VerticalAlignment == VerticalAlignment.Bottom ? 10 : -10, 0, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
+    /// <summary>
+    /// The menu with the hidden icons closes once the card has the focus, but it takes half a second and lies over the
+    /// card until then. So it is moved out of sight. Hiding it would leave its button in the taskbar pressed, because Windows
+    /// would not notice. The next time it opens, Windows puts it back in its place.
+    /// </summary>
+    private void HideIconMenu()
+    {
+        if (GetForegroundWindow() == new WindowInteropHelper(this).Handle && FindWindowW("TopLevelWindowForOverflowXamlIsland", null) is var menu and not 0) _ = SetWindowPos(menu, 0, -32000, -32000, 0, 0, KeepSize | KeepOrder | StayInactive | DoNotWait);
     }
 
     internal void ShowUpdate(Update update)
@@ -318,8 +329,14 @@ internal sealed partial class CardWindow : Window
 
     private static new void Visibility(UIElement element, bool visible) => element.Visibility = visible ? System.Windows.Visibility.Visible : System.Windows.Visibility.Collapsed;
 
-    private const uint KeepSize = 1, KeepOrder = 4, StayInactive = 16;
+    private const uint KeepSize = 1, KeepOrder = 4, StayInactive = 16, DoNotWait = 0x4000;
 
     [DllImport("user32.dll")]
     private static extern int SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern nint FindWindowW(string className, string? title);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetForegroundWindow();
 }
