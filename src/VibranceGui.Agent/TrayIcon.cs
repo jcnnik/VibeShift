@@ -12,10 +12,10 @@ internal sealed unsafe class TrayIcon : IDisposable
 
     private readonly nint _window;
     private readonly nint _icon;
-    private string? _shown;
 
     public TrayIcon(nint window)
     {
+        Keeper = new IconKeeper(Call);
         _window = window;
         // 32512 is the number the compiler gives to the icon of the program.
         nint module = Native.GetModuleHandleW(0);
@@ -24,23 +24,20 @@ internal sealed unsafe class TrayIcon : IDisposable
         if (_icon == 0) _icon = Native.LoadImageW(0, 32512, Native.ImageIcon, 0, 0, Native.Shared);
     }
 
-    /// <param name="again">The taskbar is new and does not know the icon.</param>
-    public void Show(string text, bool again = false)
+    /// <summary>What to show, and when to try again.</summary>
+    public IconKeeper Keeper { get; }
+
+    private bool Call(IconCall call, string text)
     {
-        if (!again && text == _shown) return;
-        bool add = again || _shown is null;
         var data = NewData();
+        data.Version = 4;
         data.Flags = Native.NifMessage | Native.NifIcon | Native.NifTip | Native.NifShowTip;
         data.CallbackMessage = CallbackMessage;
         data.Icon = _icon;
         string tip = "vibranceGUI\n" + text;
         tip.AsSpan(0, Math.Min(tip.Length, 127)).CopyTo(new Span<char>(data.Tip, 128));
-        // During the logon there may be no taskbar yet. It announces itself later, and then this is called again.
-        if (Native.Shell_NotifyIconW(add ? Native.NimAdd : Native.NimModify, &data) == 0) return;
-        _shown = text;
-        if (!add) return;
-        data.Version = 4;
-        Native.Shell_NotifyIconW(Native.NimSetVersion, &data);
+        uint message = call switch { IconCall.Add => Native.NimAdd, IconCall.Modify => Native.NimModify, _ => Native.NimSetVersion };
+        return Native.Shell_NotifyIconW(message, &data) != 0;
     }
 
     /// <summary>Shows a menu and waits for the choice.</summary>

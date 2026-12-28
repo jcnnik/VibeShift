@@ -16,6 +16,7 @@ internal sealed unsafe class AgentHost : IHotkey
 {
     private const string WindowExe = "vibranceGUI.exe";
     private const nuint TimerId = 1;
+    private const nuint IconTimerId = 2;
 
     private static AgentHost? s_current;
 
@@ -64,8 +65,8 @@ internal sealed unsafe class AgentHost : IHotkey
         {
             _core.Start();
             _tray = new TrayIcon(_window);
-            _tray.Show(Describe());
-            _core.StateChanged += () => _tray.Show(Describe());
+            ShowIcon();
+            _core.StateChanged += () => ShowIcon();
             ReturnMemory();
             Loop(pipe);
         }
@@ -150,6 +151,12 @@ internal sealed unsafe class AgentHost : IHotkey
                 SetTimer();
                 return 0;
 
+            case Native.WmTimer when (nuint)wParam == IconTimerId:
+                Native.KillTimer(_window, IconTimerId); // Window timers repeat by themselves. This one is meant to fire once.
+                _tray?.Keeper.Retry();
+                PlanIconRetry();
+                return 0;
+
             case Native.WmDisplayChange:
             case Native.WmPowerBroadcast when wParam == Native.ResumeAutomatic:
                 _core.Controller.NotifyDisplaysChanged();
@@ -173,7 +180,7 @@ internal sealed unsafe class AgentHost : IHotkey
                 return 0;
         }
         // The Explorer was restarted and has forgotten all icons, or it is ready only now after the logon.
-        if (message == _taskbarCreated && message != 0) _tray?.Show(Describe(), again: true);
+        if (message == _taskbarCreated && message != 0) ShowIcon(newTaskbar: true);
         return Native.DefWindowProcW(_window, message, wParam, lParam);
     }
 
@@ -214,6 +221,18 @@ internal sealed unsafe class AgentHost : IHotkey
         }
 
         static string WithHotkey(string text, string? hotkey) => hotkey is null ? text : $"{text}\t{hotkey}";
+    }
+
+    private void ShowIcon(bool newTaskbar = false)
+    {
+        if (_tray is null) return;
+        _tray.Keeper.Show(Describe(), newTaskbar);
+        PlanIconRetry();
+    }
+
+    private void PlanIconRetry()
+    {
+        if (_tray!.Keeper.NeedsRetry) Native.SetTimer(_window, IconTimerId, (uint)IconKeeper.Pause.TotalMilliseconds, 0);
     }
 
     /// <summary>What happens right now, for the tray icon.</summary>
