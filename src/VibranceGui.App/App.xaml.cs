@@ -30,6 +30,9 @@ public partial class App : Application
         slow.Stop();
         if (!stay) Shutdown();
         else if (!closed) window.Show();
+        if (!stay || closed) return;
+        Updates.RemoveLeftovers(AppContext.BaseDirectory);
+        await window.LookForUpdateAsync();
     }
 
     private static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)

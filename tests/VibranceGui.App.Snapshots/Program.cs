@@ -104,6 +104,7 @@ internal static class Program
         window.SearchBox.Text = "nothing like this";
         Save(window, "add-nothing");
         window.OpenSheet(window.SettingsSheet);
+        Expect(window.DisplayList.Children[0] is StackPanel { Children: [TextBlock { Text: "MAG 272QP X24" }, ..] }, "the main display comes first");
         Save(window, "settings");
         window.Close();
 
@@ -122,6 +123,9 @@ internal static class Program
         Save(window, "another-autostart");
         Click(window.MessageAction);
         Expect(agent.State.Autostart && window.MessageText.Text == "Something else" && !window.MessageAction.IsVisible, "take over the autostart");
+        window.ShowUpdate(new Update("3.1.0", "", ""));
+        Expect(window.MessageText.Text == "Version 3.1.0 is available." && window.MessageAction.IsVisible, "offer the update");
+        Save(window, "update");
         window.Close();
 
         bool switched = false;
@@ -165,6 +169,7 @@ internal static class Program
         Save(card, "card-list");
         Click(card.PauseButton);
         Expect(agent.State.Paused, "pause in the card");
+        card.ShowUpdate(new Update("3.1.0", "", ""));
         Save(card, "card-paused");
         card.HideCard();
         Settle();

@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
@@ -31,7 +32,9 @@ internal sealed partial class MainWindow : Window
     private readonly DispatcherTimer _previewing, _undoing;
     private readonly Dictionary<string, TextBlock> _tileLevels = [];
     private HashSet<string> _runningNames = [];
-    private string? _dismissed;
+    private readonly HashSet<string> _dismissed = [];
+    private Update? _update;
+    private bool _updating;
     private Action? _messageAction;
 
     public MainWindow()
@@ -130,6 +133,7 @@ internal sealed partial class MainWindow : Window
 
     private void OnDisconnected(bool planned)
     {
+        if (_updating) return;
         if (planned) Close();
         else ShowMessage("The background part of vibranceGUI has stopped.", "Start again", Reconnect);
     }
@@ -375,19 +379,59 @@ internal sealed partial class MainWindow : Window
         Restart(_undoing);
     }
 
+    // ---------------------------------------------------------------- updates
+
+    public async Task LookForUpdateAsync()
+    {
+        if (await Updates.FindAsync() is { } update) ShowUpdate(update);
+    }
+
+    internal void ShowUpdate(Update update)
+    {
+        _update = update;
+        if (_session.State is { } state) RefreshStateMessage(state);
+    }
+
+    private async void InstallUpdate()
+    {
+        if (_update is not { } update) return;
+        _update = null;
+        ShowMessage($"Installing version {update.Version}");
+        try
+        {
+            await Updates.InstallAsync(update, AppContext.BaseDirectory);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            ShowMessage($"The update was not installed. {ex.Message}", "Open GitHub", () => OpenPage(Updates.Page));
+            return;
+        }
+        // The new version is in place. Its agent can start only after the old one has put the displays back.
+        _updating = true;
+        _session.Flush();
+        await _session.QuitAgentAsync();
+        await OriginalProgram.WaitForEndAsync();
+        CardWindow.StartWindow();
+        Close();
+    }
+
     // ---------------------------------------------------------------- messages
 
     private void RefreshStateMessage(AgentState state)
     {
-        string? problem = state.Error ?? state.Displays.FirstOrDefault(d => d.Error is not null)?.Error;
-        bool takeOver = problem is null && state.AnotherAutostart && _dismissed != OtherStarts;
-        string? text = problem ?? (takeOver ? OtherStarts : state.Notice);
+        (string? Text, string? Action, Action? Run)[] all =
+        [
+            (state.Error ?? state.Displays.FirstOrDefault(d => d.Error is not null)?.Error, null, null),
+            (state.AnotherAutostart ? OtherStarts : null, "Start this one instead", StartWithWindows),
+            (_update is null ? null : $"Version {_update.Version} is available.", "Update", InstallUpdate),
+            (state.Notice, null, null),
+        ];
+        var (text, action, run) = all.FirstOrDefault(m => m.Text is not null && !_dismissed.Contains(m.Text));
         bool visible = MessageBar.Visibility == Visibility.Visible, fromState = MessageBar.Tag is "state";
         if (text is null && visible && fromState) HideMessage();
-        if (text is null || text == _dismissed || (visible && !fromState)) return;
+        if (text is null || (visible && !fromState)) return;
         if (visible && MessageText.Text == text) return;
-        if (takeOver) ShowMessage(text, "Start this one", StartWithWindows);
-        else ShowMessage(text);
+        ShowMessage(text, action, run);
         MessageBar.Tag = "state";
     }
 
@@ -436,7 +480,7 @@ internal sealed partial class MainWindow : Window
 
     private void OnDismissMessage(object sender, RoutedEventArgs e)
     {
-        if (MessageBar.Tag is "state") _dismissed = MessageText.Text;
+        if (MessageBar.Tag is "state") _dismissed.Add(MessageText.Text);
         HideMessage();
     }
 
@@ -493,8 +537,13 @@ internal sealed partial class MainWindow : Window
 
     private void OnLink(object sender, RequestNavigateEventArgs e)
     {
-        using var _ = Process.Start(new ProcessStartInfo(e.Uri.AbsoluteUri) { UseShellExecute = true });
+        OpenPage(e.Uri.AbsoluteUri);
         e.Handled = true;
+    }
+
+    private static void OpenPage(string address)
+    {
+        using var _ = Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
     }
 
     private async void OnQuit(object sender, RoutedEventArgs e)

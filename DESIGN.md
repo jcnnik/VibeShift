@@ -60,6 +60,7 @@ A street that was modelled and rendered for this project, without third party ma
 - Rare actions are in the menu with the three dots. Pause and settings apply to the whole app, so they are in the title bar.
 - Adding a game and the settings slide in from the right. Escape closes them.
 - Messages are in a bar below the title bar. Without a connection to the background process there is nothing else to show, so the problem takes the place of the controls, with one button.
+- A new version is a message in the window and a line at the bottom of the tray card. It never installs itself.
 - Without games there is no empty list. The street is dark, and the window asks for the first game.
 
 ## The tray card

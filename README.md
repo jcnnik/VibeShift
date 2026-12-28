@@ -4,7 +4,7 @@ Raises the digital vibrance of your NVIDIA GPU while a game has focus and puts i
 
 This is a fork of [juv/vibranceGUI](https://github.com/juv/vibranceGUI). The idea, the name and the code it grew from are the work of juv / juvlarN and the [contributors](https://github.com/juv/vibranceGUI/graphs/contributors) of the original.
 
-> **Status:** in development. There is no release yet. The tests pass on Windows, and on one PC with an RTX 5080 the probe has changed the level of two displays, read it back and restored it. Other GPUs and drivers have not been tried so far. If you try it, please run the [probe](#probe) first.
+> **Status:** new. The tests pass on Windows, and on one PC with an RTX 5080 the probe has changed the level of two displays, read it back and restored it. It also works there on a display with HDR on. Other GPUs and drivers have not been tried so far. If you try it, please run the [probe](#probe) first.
 
 <p>
   <img src="docs/design/window.png" width="66%" alt="The window: a neon street at night, split into the desktop and the game level, above a number and a scale from 50 to 100 percent">
@@ -19,6 +19,14 @@ The real window and the real tray card, with invented games. In use, each game h
 - An NVIDIA GPU, with the display connected to it
 
 AMD is not supported any more. The original supports it, and its code is still in the history of this repository.
+
+## Download
+
+Take `vibranceGUI-win-x64.zip` from the [latest release](https://github.com/jcnnik/vibranceGUI/releases/latest), unpack all files into one folder and start `vibranceGUI.exe`. If you have the .NET 10 Desktop Runtime, the package with `needs-dotnet-10` in its name does the same and is much smaller. The files are not signed, so Windows SmartScreen may warn at the first start.
+
+### Updates
+
+While the window or the tray card is open, it asks GitHub for the latest release, at most every six hours. Nothing about you or your games is sent. A new version is only installed when you click "Update". The download has to match the checksum that GitHub shows for it. The agent in the background never uses the network.
 
 ## How it works
 
@@ -74,7 +82,7 @@ vibranceGUI.Probe --test             # one step up, read it back, restore
 vibranceGUI.Probe --hold 100 10      # 100 percent for 10 seconds, to judge by eye
 ```
 
-The last one is there for HDR. The driver can accept a level in HDR without changing the picture, and only your eyes can tell. Results are welcome as an issue.
+The last one is there for HDR. It works on the one HDR monitor that was tried. Elsewhere the driver could accept a level in HDR without changing the picture, and only your eyes can tell. Results are welcome as an issue.
 
 If a level has no effect at all, see whether "Override to reference mode" is switched on in the colour settings of the NVIDIA Control Panel.
 

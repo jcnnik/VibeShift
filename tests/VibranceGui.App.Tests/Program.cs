@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO.Compression;
 using System.Reflection;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using VibranceGui.App;
@@ -133,6 +135,68 @@ Test("text has enough contrast", () =>
     }
 });
 
+Test("a newer release with the right package is an update", () =>
+{
+    const string home = "https://github.com/jcnnik/vibranceGUI/releases/download/v3.1.0/";
+    static string Release(string tag, string url, string digest) => $$"""{"tag_name":"{{tag}}","assets":[{"name":"other.zip"},{"name":"app.zip","browser_download_url":"{{url}}","digest":{{digest}}}]}""";
+    var current = new Version(3, 0, 9, 0);
+    Check(Updates.Read(Release("v3.1.0", home + "app.zip", "\"sha256:ab\""), "app.zip", current) == new Update("3.1.0", home + "app.zip", "ab"), "newer");
+    Check(Updates.Read(Release("v3.0.9", home + "app.zip", "\"sha256:ab\""), "app.zip", current) is null, "the same version");
+    Check(Updates.Read(Release("v2.5.0", home + "app.zip", "\"sha256:ab\""), "app.zip", current) is null, "older");
+    Check(Updates.Read(Release("v3.1.0", home + "app.zip", "\"sha256:ab\""), "missing.zip", current) is null, "without the package");
+    Check(Updates.Read(Release("v3.1.0", home + "app.zip", "null"), "app.zip", current) is null, "without a checksum");
+    Check(Updates.Read(Release("v3.1.0", "https://example.com/app.zip", "\"sha256:ab\""), "app.zip", current) is null, "from somewhere else");
+    Check(Updates.Read("{}", "app.zip", current) is null && Updates.Read("null", "app.zip", current) is null, "an empty answer");
+});
+
+Test("an update replaces its files and leaves others alone", () => InFolder(folder =>
+{
+    byte[] zip = Zip(("vibranceGUI.exe", "new"), ("vibranceGUI.Agent.exe", "new"), ("extra.dll", "new"));
+    Updates.Replace(zip, Hash(zip), folder);
+    Check(Content(folder) == "extra.dll=new, mine.txt=mine, vibranceGUI.Agent.exe=new, vibranceGUI.exe=new", Content(folder));
+}));
+
+Test("a bad download changes nothing", () => InFolder(folder =>
+{
+    string before = Content(folder);
+    byte[] good = Zip(("vibranceGUI.exe", "new"), ("vibranceGUI.Agent.exe", "new"));
+    byte[] outside = Zip(("vibranceGUI.exe", "new"), ("vibranceGUI.Agent.exe", "new"), ("../evil.exe", "new"));
+    byte[] incomplete = Zip(("vibranceGUI.exe", "new"));
+    foreach (var (zip, hash) in new[] { (good, Hash(outside)), (outside, Hash(outside)), (incomplete, Hash(incomplete)) })
+    {
+        try
+        {
+            Updates.Replace(zip, hash, folder);
+        }
+        catch (InvalidDataException)
+        {
+            Check(Content(folder) == before, Content(folder));
+            continue;
+        }
+        Check(false, "it was accepted");
+    }
+}));
+
+Test("if one file cannot be replaced, all stay as they were", () => InFolder(folder =>
+{
+    if (!OperatingSystem.IsWindows()) return; // Only there an open file cannot be moved.
+    string before = Content(folder);
+    byte[] zip = Zip(("vibranceGUI.exe", "new"), ("vibranceGUI.Agent.exe", "new"), ("mine.txt", "new"), ("extra.dll", "new"));
+    using (File.Open(Path.Combine(folder, "vibranceGUI.exe"), FileMode.Open, FileAccess.Read, FileShare.Read))
+    {
+        try
+        {
+            Updates.Replace(zip, Hash(zip), folder);
+            Check(false, "it was replaced");
+        }
+        catch (IOException)
+        {
+            // As expected.
+        }
+    }
+    Check(Content(folder) == before, Content(folder));
+}));
+
 Console.WriteLine($"{passed} passed, {failed} failed");
 return failed == 0 ? 0 : 1;
 
@@ -154,6 +218,41 @@ void Test(string name, Action body)
 static void Check(bool condition, string message)
 {
     if (!condition) throw new InvalidOperationException(message);
+}
+
+static void InFolder(Action<string> body)
+{
+    string folder = Directory.CreateTempSubdirectory("vibrancegui-test-").FullName;
+    try
+    {
+        File.WriteAllText(Path.Combine(folder, "vibranceGUI.exe"), "old");
+        File.WriteAllText(Path.Combine(folder, "vibranceGUI.Agent.exe"), "old");
+        File.WriteAllText(Path.Combine(folder, "mine.txt"), "mine");
+        body(folder);
+    }
+    finally
+    {
+        Directory.Delete(folder, recursive: true);
+    }
+}
+
+static string Content(string folder) => string.Join(", ", Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+    .Order(StringComparer.Ordinal).Select(f => $"{Path.GetRelativePath(folder, f)}={File.ReadAllText(f)}"));
+
+static string Hash(byte[] data) => Convert.ToHexString(SHA256.HashData(data));
+
+static byte[] Zip(params (string Name, string Text)[] files)
+{
+    var stream = new MemoryStream();
+    using (var archive = new ZipArchive(stream, ZipArchiveMode.Create))
+    {
+        foreach (var (name, text) in files)
+        {
+            using var writer = new StreamWriter(archive.CreateEntry(name).Open());
+            writer.Write(text);
+        }
+    }
+    return stream.ToArray();
 }
 
 static byte[] RandomPixels(int count)

@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="..\..\src\VibranceGui.App\Controls\PictureMath.cs" Link="PictureMath.cs" />
+    <Compile Include="..\..\src\VibranceGui.App\Updates.cs" Link="Updates.cs" />
     <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
       <_Parameter1>AppFolder</_Parameter1>
       <_Parameter2>$(MSBuildThisFileDirectory)..\..\src\VibranceGui.App</_Parameter2>

@@ -23,6 +23,13 @@ public static partial class OriginalProgram
         {
             if (PostMessageW(window, Close, 0, 0) == 0) return false;
         }
+        return await WaitForEndAsync();
+    }
+
+    /// <summary>Waits until neither the original nor an agent is running.</summary>
+    /// <returns>False if that takes too long.</returns>
+    public static async Task<bool> WaitForEndAsync()
+    {
         for (var watch = Stopwatch.StartNew(); watch.Elapsed < Patience; await Task.Delay(50))
         {
             // The mutex goes last, and the agent cannot start before.

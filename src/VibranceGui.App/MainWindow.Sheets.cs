@@ -182,10 +182,10 @@ internal sealed partial class MainWindow
         VersionText.Text = $"Version {state.AgentVersion}";
 
         DisplayList.Children.Clear();
-        foreach (var display in state.Displays)
+        foreach (var display in state.Displays.OrderByDescending(d => d.Primary))
         {
             string note = !display.SupportsVibrance ? "Vibrance not available"
-                : display.Hdr switch { true => "HDR on, vibrance may have no effect", false => "HDR off", null => "Ready" };
+                : display.Hdr switch { true => "HDR on", false => "HDR off", null => "Ready" };
             var below = new TextBlock { Text = display.Primary ? $"Main display. {note}" : note, Margin = new Thickness(0, 2, 0, 0) };
             below.SetResourceReference(StyleProperty, "Quiet");
             var row = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };

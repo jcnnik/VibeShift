@@ -226,6 +226,7 @@ internal sealed partial class CardWindow : Window
         if (connected)
         {
             OpenAt(x, y);
+            if (await Updates.FindAsync() is { } update) ShowUpdate(update);
             return;
         }
         StartWindow(); // It has the room to explain what is wrong.
@@ -245,6 +246,12 @@ internal sealed partial class CardWindow : Window
         if (!Drawing.MayMove) return;
         Root.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(80)) { FillBehavior = FillBehavior.Stop });
         Rise.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(Root.VerticalAlignment == VerticalAlignment.Bottom ? 10 : -10, 0, TimeSpan.FromMilliseconds(120)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
+    }
+
+    internal void ShowUpdate(Update update)
+    {
+        UpdateRow.Content = $"Version {update.Version} is available";
+        Visibility(UpdateRow, true);
     }
 
     internal void HideCard()
