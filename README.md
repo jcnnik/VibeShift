@@ -4,14 +4,14 @@ Raises the digital vibrance of your NVIDIA GPU while a game has focus and puts i
 
 This is a fork of [juv/vibranceGUI](https://github.com/juv/vibranceGUI). The idea, the name and the code it grew from are the work of juv / juvlarN and the [contributors](https://github.com/juv/vibranceGUI/graphs/contributors) of the original.
 
-> **Status:** in development. There is no release yet. The code compiles and its tests pass, but nothing of it has run on a Windows PC so far. If you try it, please run the [probe](#probe) first.
+> **Status:** in development. There is no release yet. The tests pass on Windows, and the probe has found the displays of one PC with an RTX 5080. Changing the level of a real display has not been tried so far. If you try it, please run the [probe](#probe) first.
 
 <p>
-  <img src="docs/design/window-light.png" width="49%" alt="The window in light colours: a test picture, split into desktop and game level, above a scale from 50 to 100 percent">
-  <img src="docs/design/window-dark.png" width="49%" alt="The same window in dark colours">
+  <img src="docs/design/window.png" width="66%" alt="The window: a neon street in the rain, split into the desktop and the game level, above a number and a scale from 50 to 100 percent">
+  <img src="docs/design/card-list.png" width="32%" alt="The tray card with the list of games unfolded">
 </p>
 
-These are pictures of the design, not screenshots. Screenshots come from the first build on Windows.
+The real window and the real tray card, with invented games. In use, each game has its icon and the colours of that icon.
 
 ## Requirements
 
@@ -25,7 +25,7 @@ AMD is not supported any more. The original supports it, and its code is still i
 Two programs share the work:
 
 - `vibranceGUI.Agent.exe` runs in the background with an icon next to the clock. It recognizes games and sets the level.
-- `vibranceGUI.exe` is the window. It is a separate program that ends when you close it, so it uses nothing in the background. It talks to the agent through a local pipe that no other user can access.
+- `vibranceGUI.exe` is the window, and also the small card that opens with a click on the tray icon. It is a separate program that ends when you close it, so it uses nothing in the background. It talks to the agent through a local pipe that no other user can access.
 
 The agent does not check anything at regular intervals. It sleeps until Windows reports that another window came to the front, that the displays changed, or that you clicked something. It writes to the driver only if a level really has to change. It reads from it at the start, after the displays changed or the PC woke up, when a game gets focus and right before every change. If the driver does not answer, it tries again a limited number of times.
 
@@ -45,7 +45,7 @@ Settings are in `%APPDATA%\vibranceGUI`. The settings of the original are taken 
 - One event per focus change. Version 2.5.0 also reacted to every mouse click
 - Works on PCs that have an AMD and an NVIDIA driver installed
 - Restores each display separately, and also after a crash
-- A new window that shows a comparison of the desktop and the game level, see [DESIGN.md](DESIGN.md)
+- A new window that shows a comparison of the desktop and the game level, and a card at the tray icon, see [DESIGN.md](DESIGN.md)
 - No changes of resolution, gamma, brightness or contrast any more
 
 ## Anti-cheat
@@ -95,7 +95,7 @@ Everything but the window also compiles on Linux. The tests run there too; those
 | `src/VibranceGui.Core` | All decisions: settings, which display gets which level, answers to the window |
 | `src/VibranceGui.Windows` | Driver, focus changes, displays, pipe |
 | `src/VibranceGui.Agent` | The background process: message loop and tray icon |
-| `src/VibranceGui.App` | The window |
+| `src/VibranceGui.App` | The window and the tray card |
 | `src/VibranceGui.Ipc` | What agent and window say to each other |
 | `tools/VibranceGui.Probe` | The probe |
 
@@ -105,11 +105,11 @@ Everything but the window also compiles on Linux. The tests run there too; those
 .\tools\measure-idle.ps1
 ```
 
-This compares memory, CPU time and context switches of the running agent over one minute. The build on GitHub does the same with a display that only exists in memory. It fails if the agent uses more than 20 MB of private memory or 50 ms of CPU time in that minute. These are budgets and not measured results. The summary of each build shows the actual numbers.
+This compares memory, CPU time and context switches of the running agent over one minute. The build on GitHub does the same with a display that only exists in memory. It fails if the agent uses more than 20 MB of private memory or 50 ms of CPU time in that minute. On a PC with Windows 11 it was 3.8 MB and no measurable CPU time, with a display that only exists in memory. The summary of each build shows its numbers.
 
 ## Licence
 
-The font Instrument Sans in `src/VibranceGui.App/Assets/Fonts` is under the SIL Open Font License, see the file next to it. The test pictures and the icon were made for this project.
+The fonts Instrument Sans and Tilt Neon in `src/VibranceGui.App/Assets/Fonts` are under the SIL Open Font License, see the files next to them. The picture of the street and the icon were made for this project.
 
 The original repository does not contain a licence. Its authors therefore keep all rights to their code. GitHub's terms allow everyone to look at it and to fork it on GitHub, but they do not grant the right to publish modified versions elsewhere. A fork cannot change that, so this repository has no licence file either.
 

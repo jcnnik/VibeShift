@@ -1,106 +1,91 @@
 ---
-version: 1
+version: 2
 name: vibranceGUI
 description: |
-  A small Windows utility that makes games look more vivid. Colour is the subject of the app, so the interface itself has none: white or slate panels, ink text, no accent colour. All colour comes from two places that explain the setting, a rendered test picture with a comparison line and a scale with one mark per percent that gets more colourful to the right.
+  A small Windows utility that makes games look more vivid. The window is a rainy street at night. Its neon signs show what more colour does to a picture, and the level itself is a neon sign as well. Dark only.
 
-colors-light:
-  panel: "#FFFFFF"
-  ink: "#17212B"
-  ink2: "#34424F"
-  mute: "#5B6A78"
-  line: "#E4E9EE"
-  fill: "#EDF1F5"
-  fill-hover: "#E2E8EE"
-  off: "#8D9BA8"
-  rest: "#DDE3E9"
-  on-picture: "#13202C"
-
-colors-dark:
-  panel: "#141B23"
-  ink: "#F2F5F8"
-  ink2: "#CFD8E0"
-  mute: "#94A3B1"
-  line: "#26313C"
-  fill: "#222C37"
-  fill-hover: "#2C3845"
-  off: "#4A5967"
-  rest: "#2B3743"
-  on-picture: "#F2F5F8"
+colors:
+  night: "#07060F"
+  panel: "#110E22"
+  ink: "#F5F3FF"
+  mute: "#B3AFCF"
+  on-ink: "#0C0A1A"
+  line: white at 12 percent
+  hover: white at 10 percent
+  dead-sign: "#77729A"
+  running: "#7DFFB4"
+  desktop: ["#9DB8FF", "#6A6DFF"]
+  game: two colours from the icon of its .exe file
 
 typography:
-  family: Instrument Sans (SIL OFL, shipped with the app), Segoe UI as fallback
-  level: { size: 64, weight: 500, numerals: tabular }
-  level-unit: { size: 30, weight: 500, color: mute }
-  first-start-title: { size: 28, weight: 600, line-height: 32 }
-  sheet-title: { size: 26, weight: 600 }
+  neon: Tilt Neon (SIL OFL, shipped with the app), for levels and the first start
+  text: Instrument Sans (SIL OFL, shipped with the app), Segoe UI as fallback
+  level: { window: 100, card: 72 }
+  game-name: { size: 24, weight: 600 }
+  sheet-title: { size: 24, weight: 600 }
   body: { size: 15, weight: 400 }
-  action: { size: 15, weight: 500 }
   detail: { size: 13, weight: 400, color: mute }
 
-rounded: { window: 8, field: 10, message: 10, button: full, switch: full }
+rounded: { card: 16, sheet: 16, menu: 14, tile: 14, field: 12, row: 10, button: full }
 
 sizes:
-  window: 960 x 660
-  picture: 960 x 412
-  sheet: 500 wide
-  title-bar: 48
-  button: 40 high
-  scale: marks 5 x 34, current mark 5 x 60
-  margin: 24, in sheets 32
+  window: 1000 x 660
+  tile: 134 x 84
+  sheet: 440 wide, 12 from the edge
+  tray-card: 372 wide
+  scale: 51 tubes, 7 wide, 14 to 76 high (tray card 4 wide, 8 to 46 high)
 ---
 
 # vibranceGUI
 
 ## Idea
 
-The user cannot judge a number like "85 %". So the window answers the question before it is asked: this is how it looks now, this is how it will look. The test picture takes almost two thirds of the window. Everything else stays quiet.
+The user cannot judge a number like "85 %". So the window shows it: the street has the colours of the desktop on the left of the line and those of the game on the right. Everything that glows gets stronger with the level. While paused, the lights are off.
 
 ## Colour
 
-- The interface has no accent colour. The most important action is ink on panel, inverted.
-- Colour appears only in the test picture, on the scale and in the app icon.
-- State is never shown by colour alone. The selected tab is filled, a switch moves its knob, "playing" is a word.
+- Each game has two colours, a main one and a second one. They come from its icon, see `PictureMath.Accents`. Games without a colourful icon get a fixed pair that depends on their name.
+- The main colour is used for the light of the number, the end of the scale, the selected tile, switches and the logo. The scale starts with the second colour.
+- State is never shown by colour alone. A paused window says "Paused", a running game says "Running now".
 - Text has a contrast of at least 4.5 : 1. `tests/VibranceGui.App.Tests` checks it.
 
-## The test picture
+## The picture
 
-Matte shapes in red, orange, yellow, green, teal, blue, purple and pink, plus a skin tone, an off-white and a white ball. The neutral ones matter: they show that vibrance leaves grey alone. There is a light and a dark version with the same shapes, so nothing jumps when the look changes. Both were rendered for this project and contain no third party material.
-
-The left side is the picture as it is, because the display already shows the window at the desktop level. The right side adds only the difference to the game's level (`PictureMath.Relative`). The strength is an estimate, since NVIDIA does not document the curve. "Try it on this display" sets the real level for three seconds. While that runs, both sides are unchanged.
-
-## The scale
-
-One mark per percent from 50 to 100. Marks below the level run from grey through blue, green and yellow to red, and their colourfulness grows with the percentage (OKLCH, chroma 0.012 to 0.18). Marks above the level are neutral. The current mark is taller and ink coloured. It behaves like a slider: drag, click, wheel, arrow keys, page keys, home, end.
+A street that was modelled and rendered for this project, without third party material. The display already shows the window at the desktop level, so the right side adds only the difference to the level of the game (`PictureMath.Relative`). The strength is an estimate, since NVIDIA does not document the curve. "Try it for 3 seconds" sets the real level.
 
 ## Layout
 
-- Picture on top with the title bar over it. Pause and Settings apply to the whole app, so they are up there.
-- Below it one selection: Desktop, up to four games, then the rest behind "7 more". The selected game is always visible.
-- The third row belongs to the selection: one switch on the left, "Try it on this display" on the right.
-- Adding, the list of games and the settings slide in from the right over the window. One at a time, Escape closes.
-- Without games there is no empty table. The panel then asks for the first game and offers what is running.
+- The picture fills the window and fades into the night at the bottom, where the controls are.
+- One selection at a time: name, number, scale. The tiles below choose it and show an icon, a name and a level, nothing else.
+- Rare actions are in the menu with the three dots. Pause and settings apply to the whole app, so they are in the title bar.
+- Adding a game and the settings slide in from the right. Escape closes them.
+- Without games there is no empty list. The street is dark, and the window asks for the first game.
+
+## The tray card
+
+A left click on the tray icon opens it, a right click shows the menu. It has the picture, the number, the scale, pause and a button for the window. "All games" unfolds the list. It closes as soon as it loses the focus and never stays on top of other windows.
 
 ## Motion
 
-Only in answer to an action. The sheet takes 220 ms. Nothing moves if Windows has animations turned off. Nothing moves on its own.
+- The number flickers once when the window opens, when another game is selected and when pause changes.
+- Rain falls only while the window is in front, and it can be switched off.
+- The picture follows the mouse by at most 7 pixels.
+- Nothing moves if Windows has animations turned off.
 
 ## Words
 
 - English, sentence case, no exclamation marks.
-- Say what happens: "Only on the display the game runs on", not "Affect primary monitor only".
-- A button keeps its name through the flow: "Add" becomes "Added".
+- Say what happens: "Only on the game's display", not "Affect primary monitor only".
 - Errors name the cause and the next step.
 - Say "level" or "vibrance", never "DVC".
 
 ## Do not
 
-- No second typeface, no monospace for file names.
-- No gradients, glows, glass or shadows as decoration. The shadow under the handle of the comparison line is there so it stays visible on white.
-- No cards inside the panel. Lists are rows with a thin line.
+- No light mode.
+- No second number for the same thing, no labels for what is obvious. Effects are fine, clutter is not.
 - No overlay over a game, ever. That is a rule for anti-cheat, not for looks.
-- No logos of games.
+- No logos of games other than the icon in their own .exe file.
 
 ## Cost
 
-The window is its own process and ends when it is closed. It may use memory for the picture, the background process may not. See `README.md`.
+The window and the tray card are the same program. It runs only while one of them is open. The background process has no user interface apart from its icon and menu.
