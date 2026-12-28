@@ -188,7 +188,8 @@
                                 <DockPanel DockPanel.Dock="Bottom">
                                     <Button DockPanel.Dock="Right" Style="{StaticResource PillButton}" Content="Quit VibeShift" VerticalAlignment="Bottom" Click="OnQuit" />
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="Made with love by Verix" FontWeight="Medium" />
+                                        <!-- Drawn, because WPF shows emoji in one colour only. -->
+                                        <TextBlock FontWeight="Medium" AutomationProperties.Name="Made with love by Verix">Made with <InlineUIContainer BaselineAlignment="Center"><Path Data="M7,13 C2.4,9.4 0.4,7 0.4,4.3 A3.6,3.6 0 0 1 7,2.4 A3.6,3.6 0 0 1 13.6,4.3 C13.6,7 11.6,9.4 7,13 Z" Fill="#FF3B4E" Width="14" Height="13.5" Margin="0,0,2,0" /></InlineUIContainer> by Verix</TextBlock>
                                         <TextBlock Style="{StaticResource Quiet}" Margin="0,3,0,0">Based on <Hyperlink NavigateUri="https://github.com/juv/vibranceGUI" RequestNavigate="OnLink" Foreground="{DynamicResource Mute}">vibranceGUI by juv</Hyperlink></TextBlock>
                                         <TextBlock x:Name="VersionText" Style="{StaticResource Quiet}" Margin="0,2,0,0" />
                                     </StackPanel>

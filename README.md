@@ -4,7 +4,7 @@ More colour in your games, and only there.
 
 VibeShift raises the digital vibrance of your NVIDIA GPU while a game has focus and puts it back when you leave. Each game has its own level, and by default only the display the game is on changes.
 
-Made with love by Verix. Based on [vibranceGUI by juv](https://github.com/juv/vibranceGUI): the idea and the code it grew from are the work of juv / juvlarN and the [contributors](https://github.com/juv/vibranceGUI/graphs/contributors) of the original. VibeShift has a new code base, a new window and a name of its own, so please do not report its problems there.
+Made with ❤️ by Verix. Based on [vibranceGUI by juv](https://github.com/juv/vibranceGUI): the idea and the code it grew from are the work of juv / juvlarN and the [contributors](https://github.com/juv/vibranceGUI/graphs/contributors) of the original. VibeShift has a new code base, a new window and a name of its own, so please do not report its problems there.
 
 > **Status:** new. The tests pass on Windows, and on one PC with an RTX 5080 the probe has changed the level of two displays, read it back and restored it. It also works there on a display with HDR on. Other GPUs and drivers have not been tried so far. If you try it, please run the [probe](#probe) first.
 
