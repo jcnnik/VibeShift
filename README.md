@@ -36,7 +36,7 @@ Good to know:
 - A game that moves to another display is followed when you finish dragging it or when it gets focus again. Moving it with Win+Shift+Arrow alone is not noticed.
 - Two games whose programs have the same file name cannot be told apart.
 
-Settings are in `%APPDATA%\vibranceGUI`. The settings of the original are taken over at the first start, and its files stay as they are.
+Settings are in `%APPDATA%\vibranceGUI`. The settings of the original are taken over at the first start, and its files stay as they are. If the original is running, the window offers to close it. If Windows still starts the original, the window offers to start this version in its place.
 
 ## What changed since the original
 

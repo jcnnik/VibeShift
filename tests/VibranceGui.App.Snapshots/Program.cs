@@ -117,6 +117,13 @@ internal static class Program
         Expect(agent.State.Profiles.Length == 10 && agent.State.Profiles[2].Name == "Counter-Strike 2" && window.GameName.Text == "Counter-Strike 2", "undo");
         window.Close();
 
+        window = Open(agent = new FakeAgent(FakeAgent.Example(4) with { Autostart = false, AnotherAutostart = true, Notice = "Something else" }));
+        Expect(window.MessageAction.IsVisible, "offer to start this one with Windows");
+        Save(window, "another-autostart");
+        Click(window.MessageAction);
+        Expect(agent.State.Autostart && window.MessageText.Text == "Something else" && !window.MessageAction.IsVisible, "take over the autostart");
+        window.Close();
+
         window = Open(new FakeAgent(FakeAgent.Example(0) with { DesktopLevel = null }));
         Save(window, "first-start");
         window.Close();

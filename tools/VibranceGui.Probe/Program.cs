@@ -31,7 +31,7 @@ internal static class Program
             }
 
             // Two programs that change the same setting would make every result worthless.
-            if (arguments.Writes && Mutex.TryOpenExisting("vibranceGUI~Mutex", out var mutex))
+            if (arguments.Writes && Mutex.TryOpenExisting(OriginalProgram.MutexName, out var mutex))
             {
                 mutex.Dispose();
                 Console.Error.WriteLine("vibranceGUI is running. Quit it first (right click on its icon next to the clock).");

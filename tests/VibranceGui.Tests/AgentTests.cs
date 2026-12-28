@@ -312,7 +312,10 @@ internal static class AgentTests
         rig.Autostart.Error = new UnauthorizedAccessException("blocked by policy");
         Check.Equal("blocked by policy", client.Send(new() { Cmd = Protocol.SetAutostart, Enabled = true }).Error);
         rig.Autostart.Error = null;
-        Check.True(client.Send(new() { Cmd = Protocol.SetAutostart, Enabled = true }).State!.Autostart);
+        rig.Autostart.StartsAnother = true;
+        Check.True(client.Send(new() { Cmd = Protocol.GetState }).State!.AnotherAutostart);
+        var state = client.Send(new() { Cmd = Protocol.SetAutostart, Enabled = true }).State!;
+        Check.Equal((true, false), (state.Autostart, state.AnotherAutostart));
     }
 
     [Test]

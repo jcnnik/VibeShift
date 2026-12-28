@@ -26,7 +26,7 @@ internal sealed class FakeAgent(AgentState state) : IAgentLink
 
     public Task<AgentState> SetPausedAsync(bool paused) => Change($"paused {paused}", State with { Paused = paused });
     public Task<AgentState> PreviewAsync(int level, double seconds, string? displayId) => Change($"preview {level}", State);
-    public Task<AgentState> SetAutostartAsync(bool enabled) => Change($"autostart {enabled}", State with { Autostart = enabled });
+    public Task<AgentState> SetAutostartAsync(bool enabled) => Change($"autostart {enabled}", State with { Autostart = enabled, AnotherAutostart = false });
     public Task<AgentState> SetPauseHotkeyAsync(string? hotkey) => Change($"hotkey {hotkey}", State with { PauseHotkey = hotkey });
     public Task QuitAsync() => Task.CompletedTask;
     public void Dispose() { }

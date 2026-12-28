@@ -121,6 +121,9 @@ public sealed record AgentState
     /// <summary>The agent starts with Windows.</summary>
     public bool Autostart { get; init; }
 
+    /// <summary>Windows starts another copy in place of this one, usually the original.</summary>
+    public bool AnotherAutostart { get; init; }
+
     /// <summary>For example "Ctrl+Alt+V", or null if there is none.</summary>
     public string? PauseHotkey { get; init; }
 
