@@ -124,6 +124,15 @@ internal static class Program
         Expect(agent.State.Autostart && window.MessageText.Text == "Something else" && !window.MessageAction.IsVisible, "take over the autostart");
         window.Close();
 
+        bool switched = false;
+        window = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0 };
+        window.ShowProblem("The original vibranceGUI is running", "Only one of them can run at a time. Switching closes the original and takes over its start with Windows.", "Switch to this one", () => switched = true);
+        window.Show();
+        Save(window, "original-running");
+        Click(window.ProblemAction);
+        Expect(switched && !window.ProblemPanel.IsVisible, "the button of a problem");
+        window.Close();
+
         window = Open(new FakeAgent(FakeAgent.Example(0) with { DesktopLevel = null }));
         Save(window, "first-start");
         window.Close();

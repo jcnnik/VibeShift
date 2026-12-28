@@ -59,6 +59,7 @@ A street that was modelled and rendered for this project, without third party ma
 - One selection at a time: name, number, scale. The tiles below choose it and show an icon, a name and a level, nothing else.
 - Rare actions are in the menu with the three dots. Pause and settings apply to the whole app, so they are in the title bar.
 - Adding a game and the settings slide in from the right. Escape closes them.
+- Messages are in a bar below the title bar. Without a connection to the background process there is nothing else to show, so the problem takes the place of the controls, with one button.
 - Without games there is no empty list. The street is dark, and the window asks for the first game.
 
 ## The tray card
@@ -68,7 +69,7 @@ A left click on the tray icon opens it, a right click shows the menu. It has the
 ## Motion
 
 - The number fades in briefly when another game is selected and when pause changes. Nothing flickers.
-- The picture follows the mouse by at most 7 pixels.
+- The picture stands still.
 - Nothing takes longer than 0.2 seconds, and everything reacts at once.
 - Nothing moves if Windows has animations turned off.
 
