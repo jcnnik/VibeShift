@@ -1,7 +1,4 @@
-using System.Collections.Immutable;
 using System.Globalization;
-using System.Xml;
-using System.Xml.Linq;
 using VibranceGui.Ipc;
 
 namespace VibranceGui.Core;
@@ -54,27 +51,39 @@ public static class LegacyImporter
         return null;
     }
 
-    private static ImmutableArray<(string ExeName, string Name, string Path, int Level)> ReadGames(string file)
+    /// <summary>
+    /// The file was always written by XmlSerializer, so its form is known exactly. A real XML parser would more than
+    /// double the size of the agent, for something that happens once.
+    /// </summary>
+    private static List<(string ExeName, string Name, string Path, int Level)> ReadGames(string file)
     {
-        try
+        var games = new List<(string, string, string, int)>();
+        string rest = File.ReadAllText(file);
+        while (TakeElement(ref rest, "ApplicationSetting") is { } setting)
         {
-            using var reader = XmlReader.Create(file, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
-            return [.. XDocument.Load(reader).Descendants("ApplicationSetting").Select(Read).OfType<(string, string, string, int)>()];
+            string path = Text(setting, "FileName");
+            // Not Path.GetFileName: these are Windows paths, whatever system this runs on.
+            string exe = path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
+            if (exe.Length == 0) continue;
+            int.TryParse(Text(setting, "IngameLevel"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int level);
+            games.Add((exe, Text(setting, "Name"), path, Math.Max(0, level)));
         }
-        catch (XmlException)
-        {
-            return [];
-        }
+        return games;
+
+        static string Text(string setting, string name) =>
+            (TakeElement(ref setting, name) ?? "").Replace("&lt;", "<").Replace("&gt;", ">").Replace("&amp;", "&").Trim();
     }
 
-    private static (string, string, string, int)? Read(XElement setting)
+    /// <summary>Returns the content of the next element with this name and cuts it off.</summary>
+    private static string? TakeElement(ref string xml, string name)
     {
-        string path = ((string?)setting.Element("FileName") ?? "").Trim();
-        // Not Path.GetFileName: these are Windows paths, whatever system this runs on.
-        string exe = path[(path.LastIndexOfAny(['\\', '/']) + 1)..];
-        if (exe.Length == 0) return null;
-        string name = ((string?)setting.Element("Name") ?? "").Trim();
-        int.TryParse((string?)setting.Element("IngameLevel"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int level);
-        return (exe, name, path, Math.Max(0, level));
+        int start = xml.IndexOf($"<{name}>", StringComparison.Ordinal);
+        if (start < 0) return null;
+        start += name.Length + 2;
+        int end = xml.IndexOf($"</{name}>", start, StringComparison.Ordinal);
+        if (end < 0) return null;
+        string content = xml[start..end];
+        xml = xml[(end + name.Length + 3)..];
+        return content;
     }
 }

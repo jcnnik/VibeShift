@@ -152,11 +152,12 @@ internal static class StorageTests
     private static void Old_settings_are_imported_and_left_untouched()
     {
         using var dir = new TempDir();
-        WriteLegacy(dir, "13", ("VALORANT-Win64-Shipping", @"C:\Riot\VALORANT-Win64-Shipping.exe", "63"), ("cs2", @"D:\cs2.exe", "0"), ("broken", "", "5"));
+        WriteLegacy(dir, "13", ("VALORANT-Win64-Shipping", @"C:\Riot\VALORANT-Win64-Shipping.exe", "63"), ("cs2 &amp; &lt;friends&gt;", @"D:\Tom &amp; Jerry\cs2.exe", "0"), ("broken", "", "5"));
         var result = new SettingsStore(dir.Path).Load();
         Check.Equal(LoadOutcome.ImportedLegacy, result.Outcome);
         Check.Equal(60, result.Settings.DesktopLevel);
         Check.Sequence(["VALORANT-Win64-Shipping.exe 100", "cs2.exe 50"], result.Settings.Profiles.Select(g => $"{g.ExeName} {g.Level}"));
+        Check.Equal(("cs2 & <friends>", @"D:\Tom & Jerry\cs2.exe"), (result.Settings.Profiles[1].Name, result.Settings.Profiles[1].ExePath));
         Check.Sequence(["applicationData.xml", "vibranceGUI.ini"], dir.Files);
     }
 
